@@ -1,8 +1,8 @@
 # Logical time
 
-Status: **Design draft**.
-
-This document describes the intended semantics for logical time.
+The exact value types and checked arithmetic are available in
+`time/logical_time.h` (Bazel target `//time`, namespace `rtw::time`).
+The logical clock and timer conversion are still design work.
 
 Logical time is the timeline used to order simulation and other deterministic
 work. It is distinct from wall-clock time, which an application may use to pace
@@ -23,21 +23,38 @@ of a logical deadline.
   execution domain. A clock advances monotonically; it may remain at the same
   instant while multiple activations execute.
 
+## Value API
+
+| Expression | Result |
+|---|---|
+| `Duration::from_seconds(numerator, denominator = 1)` | An optional signed duration in exact seconds |
+| `TimePoint{}` / `TimePoint{offset}` | The timeline's epoch / a point at a signed offset from it |
+| `Period::from_duration(duration)` | An optional positive period |
+| `Frequency::from_hertz(numerator, denominator = 1)` | An optional positive frequency in exact hertz |
+| `frequency.period()` / `period.duration()` | The exact reciprocal period / the period as a duration |
+| `point + duration` / `later - earlier` | An optional time point / an optional signed duration |
+| `period * index` | An optional duration; the index is a nonnegative `std::int64_t` |
+
+`Duration{}` is zero. Fraction factories take signed 64-bit integers and
+require a positive denominator. The caller must only compare or subtract
+points from the same timeline; points do not carry a timeline ID.
+
 ## Representation and errors
 
 Time values are exact rational seconds backed by `Rational64`. The backing
 type is an implementation detail. A time value is representable when its
 reduced numerator and positive denominator both fit in signed 64-bit integers.
 
-Checked arithmetic reports an explicit, recoverable error if the reduced
-result of a valid operation is out of range. This behavior applies in every
-contract mode. Contracts diagnose precondition violations, such as a
-nonpositive period; they do not propagate arithmetic failures. Correctness
-does not depend on a contract check running or terminating execution.
+Checked arithmetic returns `std::nullopt` if the reduced result of a valid
+operation is out of range, in every contract mode. Contracts diagnose
+precondition violations, such as a nonpositive period. If the contract mode
+allows execution to continue, an operation with invalid inputs returns
+`std::nullopt` without producing a value.
 
 ## Periodic deadlines
 
-Compute each deadline as `origin + index * period` using checked arithmetic.
+Compute each deadline in two checked steps: `period * index`, then
+`origin + offset`. Either step can return `std::nullopt`.
 For a period of `1/240 s`, index 240 is exactly one second after the origin.
 There is no cumulative drift from rounding each period. The scheduler owns
 the activation index and decides whether the first activation is due at the
@@ -73,5 +90,5 @@ This library defines logical-time values and arithmetic. It does not own
 component scheduling, executor dispatch, wall-clock pacing, or physics
 integration.
 
-The checked API signatures, clock initialization and advancement API, and
-rounding rules for negative values remain open.
+Clock initialization and advancement, and timer rounding for negative values,
+remain open.
