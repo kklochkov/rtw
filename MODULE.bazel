@@ -62,7 +62,7 @@ sysroot.local_paths(
   path_macos = "/opt/homebrew",
 )
 #macos: brew install sdl2 sdl2_image
-#linux: sudo apt install '^libsdl2.*'
+#linux: sudo apt install '^libsdl2.*' or sudo apt install libsdl2-image-2.0-0 libsdl2-2.0-0 libsdl2-dev libsdl2-image-dev
 sysroot.declare_library(
   name = "SDL2",
   includes = ["include/SDL2"],
