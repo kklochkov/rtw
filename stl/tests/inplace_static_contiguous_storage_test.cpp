@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <initializer_list>
+
 namespace
 {
 
@@ -59,6 +61,38 @@ TEST(InplaceStaticContiguousStorageTest, constructor)
   EXPECT_EQ(storage.capacity(), 10U);
   EXPECT_TRUE(storage.empty());
   EXPECT_TRUE(storage.begin() == storage.end());
+}
+
+TEST(AlignedObjectStorageTest, placement_construction_prefers_the_requested_constructor)
+{
+  struct Payload
+  {
+    Payload(int count, int value) noexcept : result{count * value} {}
+    Payload(std::initializer_list<int> values) noexcept : result{static_cast<int>(values.size())} {}
+    int result;
+  };
+
+  rtw::stl::InplaceStaticContiguousStorage<Payload, 1U> storage;
+  static_assert(decltype(storage)::storage_type::is_trivial::value);
+  EXPECT_EQ(storage.construct_at(0, 3, 7).result, 21);
+}
+
+TEST(InplaceStaticContiguousStorageTest, supports_direct_aggregate_initialization)
+{
+  struct Payload
+  {
+    int first;
+    int second;
+  };
+
+  rtw::stl::InplaceStaticContiguousStorage<Payload, 1U> storage;
+  const void* const empty_address = std::as_const(storage).data();
+  const Payload& payload = storage.construct_at(0, 3, 7);
+  EXPECT_EQ(payload.first, 3);
+  EXPECT_EQ(payload.second, 7);
+  EXPECT_EQ(empty_address, std::addressof(payload));
+  storage.clear();
+  EXPECT_EQ(storage.data(), empty_address);
 }
 
 TEST(InplaceStaticContiguousStorageTest, construct)

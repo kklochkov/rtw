@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <initializer_list>
+
 namespace rtw::event_bus
 {
 
@@ -218,6 +220,27 @@ TEST(EventBusTest, event_dispatch)
   EXPECT_EQ(event_bus.get_number_of_subscribers<TestEvent46>(), 0U);
   EXPECT_EQ(event_bus.get_number_of_subscribers<TestEvent47>(), 0U);
   EXPECT_EQ(event_bus.get_total_number_of_subscribers(), 0U);
+}
+
+TEST(EventBusTest, stores_an_rvalue_handler_with_its_move_constructor)
+{
+  struct Handler
+  {
+    explicit Handler(int& received) noexcept : received{&received} {}
+    Handler(Handler&& other) noexcept : received{other.received}, value{other.value} {}
+    Handler(std::initializer_list<Handler> handlers) noexcept : received{handlers.begin()->received}, value{99} {}
+
+    void operator()(const TestEvent42&) const { *received = value; }
+
+    int* received;
+    int value{5};
+  };
+
+  EventBus bus;
+  int received = 0;
+  const auto subscription = bus.subscribe<TestEvent42>(Handler{received});
+  bus.publish(TestEvent42{});
+  EXPECT_EQ(received, 5);
 }
 
 TEST(EventBusTest, subscription)

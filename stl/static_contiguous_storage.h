@@ -4,8 +4,11 @@
 
 #include <array>
 #include <cassert>
+#include <cstdint>
 #include <memory>
 #include <new>
+#include <type_traits>
+#include <utility>
 
 namespace rtw::stl
 {
@@ -16,6 +19,20 @@ namespace details
 template <typename T>
 constexpr inline bool IS_TRIVIAL_V =
     std::is_standard_layout_v<T> && std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>;
+
+template <typename T, typename... ArgsT>
+constexpr T make_storage_value(ArgsT&&... args) noexcept
+{
+  // C++17 aggregates can need braces; other payloads follow ordinary emplace construction.
+  if constexpr (std::is_aggregate_v<T> && !std::is_constructible_v<T, ArgsT...>)
+  {
+    return T{std::forward<ArgsT>(args)...};
+  }
+  else
+  {
+    return T(std::forward<ArgsT>(args)...);
+  }
+}
 
 /// @brief Tri-state lifecycle tracking for storage slots.
 /// UNINITIALIZED: slot has never held a value (or was reset via clear()).
@@ -67,8 +84,9 @@ public:
   constexpr reference construct(ArgsT&&... args) noexcept
   {
     assert(!is_constructed());
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast, cppcoreguidelines-owning-memory)
-    auto* value = ::new (reinterpret_cast<void*>(data_.data())) T{std::forward<ArgsT>(args)...};
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+    auto* value =
+        ::new (static_cast<void*>(data_.data())) T(details::make_storage_value<T>(std::forward<ArgsT>(args)...));
     state_ = details::ObjectStorageState::CONSTRUCTED;
     return *value;
   }
@@ -78,8 +96,8 @@ public:
   constexpr reference construct_for_overwrite_at() noexcept
   {
     assert(!is_constructed());
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast, cppcoreguidelines-owning-memory)
-    auto* value = ::new (reinterpret_cast<void*>(data_.data())) T;
+    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+    auto* value = ::new (static_cast<void*>(data_.data())) T;
     state_ = details::ObjectStorageState::CONSTRUCTED;
     return *value;
   }
@@ -101,15 +119,18 @@ public:
     state_ = details::ObjectStorageState::UNINITIALIZED;
   }
 
+  /// Unconstructed slots expose the storage address for data(); only live objects may be laundered.
   constexpr pointer get_pointer() noexcept
   {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    return std::launder(reinterpret_cast<T*>(data_.data()));
+    auto* address = reinterpret_cast<T*>(data_.data());
+    return is_constructed() ? std::launder(address) : address;
   }
   constexpr const_pointer get_pointer() const noexcept
   {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
-    return std::launder(reinterpret_cast<const T*>(data_.data()));
+    const auto* address = reinterpret_cast<const T*>(data_.data());
+    return is_constructed() ? std::launder(address) : address;
   }
   constexpr pointer operator->() noexcept { return get_pointer(); }
   constexpr const_pointer operator->() const noexcept { return get_pointer(); }
@@ -150,13 +171,13 @@ public:
   constexpr bool is_destructed() const noexcept { return state_ == details::ObjectStorageState::DESTRUCTED; }
 
   /// @brief Constructs the stored object via assignment (constexpr-compatible in C++17).
-  /// @param[in] args Arguments forwarded to T's brace-init constructor.
+  /// @param[in] args Arguments forwarded to construct the value before assignment.
   /// @return Reference to the constructed object.
   template <typename... ArgsT>
   constexpr reference construct(ArgsT&&... args) noexcept
   {
     assert(!is_constructed());
-    data_ = T{std::forward<ArgsT>(args)...};
+    data_ = details::make_storage_value<T>(std::forward<ArgsT>(args)...);
     state_ = details::ObjectStorageState::CONSTRUCTED;
     return data_;
   }

@@ -100,7 +100,7 @@ public:
 
       if (key_equal_(keys_storage_[index], key))
       {
-        values_storage_[index] = T{std::forward<ArgsT>(args)...};
+        values_storage_[index] = details::make_storage_value<T>(std::forward<ArgsT>(args)...);
         return true;
       }
     }

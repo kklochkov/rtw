@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <vector>
+
 namespace
 {
 
@@ -83,6 +85,15 @@ TEST(StaticFlatUnorderedMap, emplace_and_operator_brackets)
     EXPECT_FALSE(map.emplace(3U, Struct{7.0F, 8, 9}));
     EXPECT_EQ(map.size(), 2U);
   }
+}
+
+TEST(StaticFlatUnorderedMap, emplace_uses_the_same_constructor_for_insert_and_overwrite)
+{
+  rtw::stl::StaticFlatUnorderedMap<int, std::vector<int>> map{2U};
+  ASSERT_TRUE(map.emplace(1, 3, 7));
+  EXPECT_EQ(map[1], (std::vector<int>{7, 7, 7}));
+  ASSERT_TRUE(map.emplace(1, 4, 9));
+  EXPECT_EQ(map[1], (std::vector<int>{9, 9, 9, 9}));
 }
 
 TEST(StaticFlatUnorderedMap, insert_and_operator_brackets)

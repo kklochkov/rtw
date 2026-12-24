@@ -137,7 +137,7 @@ class GenericEventBus
   {
     template <typename OtherCallableT, typename... OtherArgsT>
     explicit EventHandler(OtherCallableT&& callable, OtherArgsT&&... args)
-        : callable{std::forward<OtherCallableT>(callable)}, args{std::forward<OtherArgsT>(args)...}
+        : callable(std::forward<OtherCallableT>(callable)), args{std::forward<OtherArgsT>(args)...}
     {
     }
 
