@@ -204,6 +204,18 @@ void contract_assert(const PredicateT& predicate, const char* comment,
 #define RTW_ASSERT(...)                                                                                                \
   RTW_CONTRACTS_SELECT_PREDICATE_MACRO(__VA_ARGS__, RTW_CONTRACTS_CHECK_PREDICATE_3_ARGS,                              \
                                        RTW_CONTRACTS_CHECK_PREDICATE_2_ARGS, STOP)(__VA_ARGS__, contract_assert)
+
+// Unsafe contracts follow the configured semantics in debug builds. With NDEBUG, neither the
+// predicate nor the comment is evaluated; callers are responsible for satisfying the contract.
+#ifdef NDEBUG
+#define RTW_PRE_UNSAFE(...) static_cast<void>(0)
+#define RTW_POST_UNSAFE(...) static_cast<void>(0)
+#define RTW_ASSERT_UNSAFE(...) static_cast<void>(0)
+#else
+#define RTW_PRE_UNSAFE(...) RTW_PRE(__VA_ARGS__)
+#define RTW_POST_UNSAFE(...) RTW_POST(__VA_ARGS__)
+#define RTW_ASSERT_UNSAFE(...) RTW_ASSERT(__VA_ARGS__)
+#endif
 //  NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-avoid-do-while)
 
 } // namespace rtw::stl::contracts

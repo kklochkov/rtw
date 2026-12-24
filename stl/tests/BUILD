@@ -6,6 +6,8 @@ cc_test_with_llvm_symbolizer(
     srcs = [
         "circular_buffer_test.cpp",
         "contracts_test.cpp",
+        "contracts_unsafe_test.cpp",
+        "expected_test.cpp",
         "flags_test.cpp",
         "graph_test.cpp",
         "heap_array_test.cpp",
@@ -37,6 +39,18 @@ cc_test_with_llvm_symbolizer(
     deps = [
         "//stl",
         "//stl:format",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test_with_llvm_symbolizer(
+    name = "stl_contracts_unsafe_release_tests",
+    size = "small",
+    srcs = ["contracts_unsafe_test.cpp"],
+    local_defines = ["NDEBUG"],
+    tags = ["no-clang-tidy"],
+    deps = [
+        "//stl",
         "@googletest//:gtest_main",
     ],
 )

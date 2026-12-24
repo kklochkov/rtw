@@ -43,6 +43,13 @@ TEST(ContractsObserveTest, current_semantic)
   EXPECT_EQ(rtw::stl::contracts::current_semantic(), rtw::stl::contracts::EvaluationSemantic::OBSERVE);
 }
 
+#ifndef NDEBUG
+TEST(ContractsObserveTest, unsafe_precondition_reports_without_terminating)
+{
+  RTW_EXPECT_THAT_STDERR(RTW_PRE_UNSAFE(false), ::testing::HasSubstr("  Evaluation Semantic: observe"));
+}
+#endif
+
 TEST(ContractsObserveTest, simple)
 {
   EXPECT_NO_FATAL_FAILURE(RTW_PRE(true, "This precondition should pass"));
