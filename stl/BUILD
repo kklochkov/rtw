@@ -14,6 +14,8 @@ cc_library(
         "circular_buffer.h",
         "contiguous_storage_iterator.h",
         "contracts.h",
+        "expected.h",
+        "expected_storage.h",
         "flags.h",
         "graph.h",
         "hash_iterator.h",
