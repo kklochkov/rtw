@@ -289,9 +289,10 @@ public:
   friend constexpr Int operator+(Int lhs) noexcept { return lhs; }
   friend constexpr Int operator-(Int lhs) noexcept
   {
-    // Perform addition in unsigned to avoid signed overflow UB when lhs == min().
+    // Work on unsigned words so negating min() does not overflow a signed integer.
+    const auto high = static_cast<lo_type>(lhs.hi_);
     return Int{
-        static_cast<hi_type>(static_cast<lo_type>(~lhs.hi_) + static_cast<lo_type>(lhs.lo_ == 0U)),
+        static_cast<hi_type>(static_cast<lo_type>(~high) + static_cast<lo_type>(lhs.lo_ == 0U)),
         static_cast<lo_type>(~lhs.lo_ + 1U),
     };
   }

@@ -16,6 +16,7 @@ cc_library(
     ],
     deps = [
         "//constants:math_constants",
+        "//stl",
         "//stl:utility",
     ],
 )

@@ -82,7 +82,7 @@ For `fmt` integration, depend on `//multiprecision:format`.
 
 ## Constexpr Support
 
-All types and functions are fully `constexpr` in C++17 (except `Rational` construction from floating-point, which uses `std::frexp`/`std::ldexp`).
+All types and functions are `constexpr` in C++17 except conversion from floating point to `Rational`.
 
 ```cpp
 #include "multiprecision/int128.h"
@@ -107,7 +107,21 @@ static_assert(half + third == Rational32(5, 6));
 |------|-------------------|
 | `FixedPoint` | **Saturates** to min/max. All operators use a wider `SaturationT` intermediate. |
 | `Int128` | **Wraps** (two's complement). Matches native integer semantics. |
-| `Rational` | **Asserts** if normalized result exceeds T's range. All arithmetic uses a double-width intermediate (int64/Int128) for cross-products; comparisons also use widened cross-multiplication. |
+| `Rational` | `from_fraction`, `checked_add`, `checked_subtract`, `checked_multiply`, and `checked_divide` return `stl::Expected` with `RationalError::OVERFLOW` if the reduced result exceeds T's range. Fraction construction and division also report `RationalError::ZERO_DENOMINATOR`. |
+
+The integer fraction constructor and arithmetic operators use preconditions
+for results they cannot represent. If a violation does not terminate execution,
+a failed mutating operation leaves its operand unchanged. Failed fraction
+construction and negation produce zero; use the checked operations when the
+caller needs to handle the error.
+
+`Rational::from_floating_point` converts the exact binary value of its argument:
+it returns `RationalError::NON_FINITE` for NaN or infinity and
+`RationalError::OVERFLOW` if the reduced fraction does not fit. For example,
+`Rational32::from_floating_point(0.1)` returns overflow because the exact
+`double` fraction needs a larger denominator. The floating-point constructor
+uses the same conversion and diagnoses failure as a precondition violation.
+If execution continues, the constructor produces zero.
 
 ## Edge Case Handling
 

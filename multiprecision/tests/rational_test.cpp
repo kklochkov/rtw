@@ -3,6 +3,9 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <limits>
+
 template <typename T>
 class RationalTest : public ::testing::Test
 {};
@@ -52,6 +55,78 @@ TYPED_TEST(RationalTest, construct)
     EXPECT_EQ(r.numerator(), -3);
     EXPECT_EQ(r.denominator(), 4);
   }
+}
+
+TYPED_TEST(RationalTest, from_floating_point_returns_the_exact_binary_fraction)
+{
+  EXPECT_EQ(TypeParam::from_floating_point(0.1F).value(), (TypeParam{13'421'773, 134'217'728}));
+  EXPECT_EQ(TypeParam::from_floating_point(-1.25L).value(), (TypeParam{-5, 4}));
+  EXPECT_EQ(TypeParam::from_floating_point(-0.0).value(), TypeParam{0});
+}
+
+TYPED_TEST(RationalTest, from_floating_point_checks_range_after_reduction)
+{
+  using Integer = decltype(TypeParam{1}.numerator());
+  using rtw::multiprecision::RationalError;
+  constexpr auto DIGITS = std::numeric_limits<Integer>::digits;
+  const auto numerator_limit = std::ldexp(1.0, DIGITS);
+  const auto smallest_fraction = std::ldexp(1.0, 1 - DIGITS);
+  constexpr auto largest_power_of_two_denominator = Integer{1} << (DIGITS - 1);
+
+  EXPECT_EQ(TypeParam::from_floating_point(-numerator_limit).value(), TypeParam{std::numeric_limits<Integer>::min()});
+  EXPECT_EQ(TypeParam::from_floating_point(numerator_limit), rtw::stl::Unexpected{RationalError::OVERFLOW});
+  EXPECT_EQ(TypeParam::from_floating_point(std::nextafter(-numerator_limit, -std::numeric_limits<double>::infinity())),
+            rtw::stl::Unexpected{RationalError::OVERFLOW});
+  EXPECT_EQ(TypeParam::from_floating_point(smallest_fraction).value(), (TypeParam{1, largest_power_of_two_denominator}));
+  EXPECT_EQ(TypeParam::from_floating_point(smallest_fraction / 2), rtw::stl::Unexpected{RationalError::OVERFLOW});
+  EXPECT_EQ(TypeParam::from_floating_point(std::numeric_limits<double>::denorm_min()),
+            rtw::stl::Unexpected{RationalError::OVERFLOW});
+  EXPECT_EQ(TypeParam::from_floating_point(std::numeric_limits<double>::max()),
+            rtw::stl::Unexpected{RationalError::OVERFLOW});
+}
+
+TEST(RationalFloatingPointTest, does_not_truncate_to_fit)
+{
+  using rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational64;
+  using rtw::multiprecision::RationalError;
+  EXPECT_EQ(Rational32::from_floating_point(0.1), rtw::stl::Unexpected{RationalError::OVERFLOW});
+  EXPECT_EQ(Rational64{0.1}, (Rational64{3'602'879'701'896'397, 36'028'797'018'963'968}));
+}
+
+TEST(RationalFloatingPointTest, rejects_nonfinite_values)
+{
+  using rtw::multiprecision::Rational64;
+  using rtw::multiprecision::RationalError;
+  EXPECT_EQ(Rational64::from_floating_point(std::numeric_limits<double>::quiet_NaN()),
+            rtw::stl::Unexpected{RationalError::NON_FINITE});
+  EXPECT_EQ(Rational64::from_floating_point(std::numeric_limits<double>::infinity()),
+            rtw::stl::Unexpected{RationalError::NON_FINITE});
+}
+
+TEST(RationalFloatingPointTest, preserves_both_words_of_a_wide_numerator)
+{
+  using rtw::multiprecision::Int128;
+  using rtw::multiprecision::Rational;
+  using WideRational = Rational<Int128>;
+  const auto value = std::ldexp(1.0, 64) + 4096.0;
+  const auto negative_limit = -std::ldexp(1.0, std::numeric_limits<Int128>::digits);
+
+  EXPECT_EQ(WideRational::from_floating_point(value).value().numerator(), (Int128{1, 4096}));
+  EXPECT_EQ(WideRational::from_floating_point(-value).value().numerator(), (-Int128{1, 4096}));
+  EXPECT_EQ(WideRational::from_floating_point(negative_limit).value().numerator(), std::numeric_limits<Int128>::min());
+}
+
+TEST(RationalFloatingPointTest, constructor_enforces_exact_conversion)
+{
+  using rtw::multiprecision::Rational32;
+#if defined(RTW_CONTRACTS_IGNORE) || defined(RTW_CONTRACTS_OBSERVE)
+  EXPECT_EQ(Rational32{0.1}, Rational32{0});
+  EXPECT_EQ(Rational32{std::numeric_limits<double>::infinity()}, Rational32{0});
+#else
+  EXPECT_DEATH((void)Rational32{0.1}, ".*");
+  EXPECT_DEATH((void)Rational32{std::numeric_limits<double>::infinity()}, ".*");
+#endif
 }
 
 TYPED_TEST(RationalTest, to_floating_point)
@@ -104,6 +179,95 @@ TYPED_TEST(RationalTest, add)
     EXPECT_EQ(r1.denominator(), 6);
   }
 }
+
+TYPED_TEST(RationalTest, checked_arithmetic_reduces_before_checking_range)
+{
+  using Integer = decltype(TypeParam{1}.numerator());
+  constexpr auto MAX = std::numeric_limits<Integer>::max();
+  constexpr TypeParam fraction{1, MAX};
+
+  constexpr auto sum = fraction.checked_add(fraction);
+  static_assert(sum.value() == TypeParam{2, MAX});
+
+  constexpr auto difference = fraction.checked_subtract(fraction);
+  static_assert(difference.value() == TypeParam{0});
+
+  constexpr auto product = TypeParam{MAX, 2}.checked_multiply(TypeParam{2, MAX});
+  static_assert(product.value() == TypeParam{1});
+}
+
+TYPED_TEST(RationalTest, checked_arithmetic_rejects_unrepresentable_numerator)
+{
+  using Integer = decltype(TypeParam{1}.numerator());
+  constexpr TypeParam maximum{std::numeric_limits<Integer>::max()};
+  constexpr TypeParam minimum{std::numeric_limits<Integer>::min()};
+  constexpr TypeParam one{1};
+
+  using rtw::multiprecision::RationalError;
+  static_assert(maximum.checked_add(one).error() == RationalError::OVERFLOW);
+  static_assert(minimum.checked_subtract(one).error() == RationalError::OVERFLOW);
+  static_assert(minimum.checked_multiply(TypeParam{-1}).error() == RationalError::OVERFLOW);
+  EXPECT_EQ(maximum.numerator(), std::numeric_limits<Integer>::max());
+  EXPECT_EQ(minimum.numerator(), std::numeric_limits<Integer>::min());
+  EXPECT_EQ(one.numerator(), 1);
+}
+
+TYPED_TEST(RationalTest, checked_arithmetic_rejects_unrepresentable_denominator)
+{
+  using Integer = decltype(TypeParam{1}.numerator());
+  constexpr auto MAX = std::numeric_limits<Integer>::max();
+  constexpr TypeParam fraction{1, MAX};
+  constexpr TypeParam other{1, MAX - 1};
+
+  using rtw::multiprecision::RationalError;
+  static_assert(fraction.checked_add(other).error() == RationalError::OVERFLOW);
+  static_assert(fraction.checked_subtract(other).error() == RationalError::OVERFLOW);
+  static_assert(fraction.checked_multiply(other).error() == RationalError::OVERFLOW);
+}
+
+TYPED_TEST(RationalTest, checked_fraction_normalizes_before_reporting_overflow)
+{
+  using Integer = decltype(TypeParam{1}.numerator());
+  using rtw::multiprecision::RationalError;
+  constexpr auto MIN = std::numeric_limits<Integer>::min();
+
+  static_assert(TypeParam::from_fraction(1, 0).error() == RationalError::ZERO_DENOMINATOR);
+  static_assert(TypeParam::from_fraction(MIN, -1).error() == RationalError::OVERFLOW);
+  static_assert(TypeParam::from_fraction(1, MIN).error() == RationalError::OVERFLOW);
+  static_assert(TypeParam::from_fraction(MIN, MIN).value() == TypeParam{1});
+  static_assert(TypeParam::from_fraction(MIN, -2).value() == TypeParam{-(MIN / 2)});
+  static_assert(TypeParam::from_fraction(0, MIN).value() == TypeParam{0});
+}
+
+TYPED_TEST(RationalTest, checked_division_distinguishes_zero_from_overflow)
+{
+  using Integer = decltype(TypeParam{1}.numerator());
+  using rtw::multiprecision::RationalError;
+  constexpr TypeParam one{1};
+  constexpr TypeParam minimum{std::numeric_limits<Integer>::min()};
+
+  static_assert(one.checked_divide(TypeParam{0}).error() == RationalError::ZERO_DENOMINATOR);
+  static_assert(minimum.checked_divide(TypeParam{-1}).error() == RationalError::OVERFLOW);
+  static_assert(minimum.checked_divide(minimum).value() == one);
+}
+
+#if defined(RTW_CONTRACTS_IGNORE) || defined(RTW_CONTRACTS_OBSERVE)
+TEST(RationalContractModeTest, rejected_operations_leave_valid_values)
+{
+  using rtw::multiprecision::Rational64;
+  constexpr auto MIN = std::numeric_limits<std::int64_t>::min();
+  constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
+  Rational64 low{MIN};
+  Rational64 high{MAX};
+
+  EXPECT_EQ(--low, Rational64{MIN});
+  EXPECT_EQ(++high, Rational64{MAX});
+  EXPECT_EQ(high += Rational64{1}, Rational64{MAX});
+  EXPECT_EQ(low /= Rational64{0}, Rational64{MIN});
+  EXPECT_EQ(-low, Rational64{0});
+  EXPECT_EQ((Rational64{1, 0}), Rational64{0});
+}
+#endif
 
 TYPED_TEST(RationalTest, subtract)
 {
