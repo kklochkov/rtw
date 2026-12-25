@@ -121,7 +121,7 @@ static_assert(std::is_same_v<decltype(std::declval<Expected<void, int>&>().empla
 static_assert(std::is_trivially_destructible_v<Expected<int, int>>);
 static_assert(std::is_trivially_destructible_v<Expected<Tracked&, Tracked&>>);
 static_assert(!std::is_trivially_destructible_v<Expected<int, Tracked>>);
-static_assert(std::is_same_v<details::ExpectedSlot<const int&>, const int*>);
+static_assert(std::is_same_v<details::expected::DataSlot<const int&>, const int*>);
 static_assert(!std::is_constructible_v<Unexpected<int&>, InPlaceTag>);
 static_assert(!std::is_copy_constructible_v<Expected<std::unique_ptr<int>, int>>);
 static_assert(std::is_move_constructible_v<Expected<std::unique_ptr<int>, int>>);

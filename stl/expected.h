@@ -18,10 +18,8 @@ class Unexpected;
 template <typename T, typename ErrorT>
 class Expected;
 
-namespace details
+namespace details::expected
 {
-template <typename T>
-using ExpectedUnqualified = std::remove_cv_t<std::remove_reference_t<T>>;
 
 template <typename>
 constexpr inline bool IS_UNEXPECTED = false;
@@ -35,36 +33,36 @@ constexpr inline bool IS_EXPECTED<Expected<T, ErrorT>> = true;
 
 // Deduction through a base class handles publicly derived wrappers as well.
 template <typename T, typename ErrorT>
-const Expected<T, ErrorT>& expected_source(const Expected<T, ErrorT>& /*source*/);
+const Expected<T, ErrorT>& source(const Expected<T, ErrorT>& /*source*/);
 template <typename T, typename ErrorT>
-Expected<T, ErrorT>&& expected_source(Expected<T, ErrorT>&& /*source*/);
+Expected<T, ErrorT>&& source(Expected<T, ErrorT>&& /*source*/);
 template <typename ErrorT>
-const Unexpected<ErrorT>& expected_source(const Unexpected<ErrorT>& /*source*/);
+const Unexpected<ErrorT>& source(const Unexpected<ErrorT>& /*source*/);
 template <typename ErrorT>
-Unexpected<ErrorT>&& expected_source(Unexpected<ErrorT>&& /*source*/);
+Unexpected<ErrorT>&& source(Unexpected<ErrorT>&& /*source*/);
 
 template <typename T>
-using ExpectedSource = decltype(details::expected_source(std::declval<T>()));
+using Source = decltype(details::expected::source(std::declval<T>()));
 
 template <typename T, typename = void>
-struct ExpectedSourceType
+struct SourceType
 {
   using type = void;
 };
 
 template <typename T>
-struct ExpectedSourceType<T, std::void_t<ExpectedSource<T>>>
+struct SourceType<T, std::void_t<Source<T>>>
 {
-  using type = ExpectedSource<T>;
+  using type = Source<T>;
 };
 
 template <typename WrapperT>
-using ExpectedValueArgument = ExpectedAccess<typename ExpectedUnqualified<WrapperT>::value_type, WrapperT>;
+using ValueArgument = DataAccess<typename Unqualified<WrapperT>::value_type, WrapperT>;
 
 template <typename WrapperT>
-using ExpectedErrorArgument = ExpectedAccess<typename ExpectedUnqualified<WrapperT>::error_type, WrapperT>;
+using ErrorArgument = DataAccess<typename Unqualified<WrapperT>::error_type, WrapperT>;
 
-enum class ExpectedConstructor : std::uint8_t
+enum class Constructor : std::uint8_t
 {
   DEFAULT,
   IMPLICIT_VALUE,
@@ -86,28 +84,27 @@ enum class MonadicOperation : std::uint8_t
 };
 
 template <typename T>
-constexpr inline bool IS_EXPECTED_OBJECT =
-    std::is_object_v<std::remove_reference_t<T>> && !std::is_array_v<std::remove_reference_t<T>>
-    && !std::is_rvalue_reference_v<T>;
+constexpr inline bool IS_OBJECT = std::is_object_v<std::remove_reference_t<T>>
+                               && !std::is_array_v<std::remove_reference_t<T>> && !std::is_rvalue_reference_v<T>;
 
 template <typename ErrorT>
-constexpr inline bool IS_EXPECTED_ERROR =
-    IS_EXPECTED_OBJECT<ErrorT> && (std::is_reference_v<ErrorT> || std::is_same_v<std::remove_cv_t<ErrorT>, ErrorT>)
-    && !IS_UNEXPECTED<ExpectedUnqualified<ErrorT>>;
+constexpr inline bool IS_ERROR =
+    IS_OBJECT<ErrorT> && (std::is_reference_v<ErrorT> || std::is_same_v<std::remove_cv_t<ErrorT>, ErrorT>)
+    && !IS_UNEXPECTED<Unqualified<ErrorT>>;
 
 template <typename T>
-constexpr inline bool IS_EXPECTED_VALUE = std::is_void_v<T>
-                                       || (IS_EXPECTED_OBJECT<T> && !IS_UNEXPECTED<ExpectedUnqualified<T>>
-                                           && !std::is_same_v<ExpectedUnqualified<T>, InPlaceTag>
-                                           && !std::is_same_v<ExpectedUnqualified<T>, UnexpectedTag>);
+constexpr inline bool IS_VALUE =
+    std::is_void_v<T>
+    || (IS_OBJECT<T> && !IS_UNEXPECTED<Unqualified<T>> && !std::is_same_v<Unqualified<T>, InPlaceTag>
+        && !std::is_same_v<Unqualified<T>, UnexpectedTag>);
 
 template <typename T, typename U>
 constexpr inline bool CAN_RETURN_EXPECTED =
     std::is_same_v<T, std::remove_cv_t<U>> || std::is_nothrow_constructible_v<T, U>;
 
 template <typename T, typename U>
-constexpr inline bool EXPECTED_CAN_FALL_BACK = std::is_convertible_v<U, T> && CAN_BUILD_EXPECTED_SLOT<T, U>;
-} // namespace details
+constexpr inline bool CAN_FALL_BACK = std::is_convertible_v<U, T> && CAN_BUILD_DATA_SLOT<T, U>;
+} // namespace details::expected
 
 /// Carries an owned or borrowed error for construction or assignment of an Expected.
 /// Rvalue initializer lists are rejected; a named list must outlive any use of its backing array.
@@ -116,18 +113,19 @@ template <typename ErrorT>
 // NOLINTNEXTLINE(cppcoreguidelines-special-member-functions)
 class Unexpected
 {
-  static_assert(details::IS_EXPECTED_ERROR<ErrorT> && std::is_nothrow_destructible_v<details::ExpectedSlot<ErrorT>>,
+  static_assert(details::expected::IS_ERROR<ErrorT>
+                    && std::is_nothrow_destructible_v<details::expected::DataSlot<ErrorT>>,
                 "Unexpected requires an object error with a nonthrowing destructor or an lvalue reference");
 
-  using SlotT = details::ExpectedSlot<ErrorT>;
-  using CopyCtor = std::conditional_t<std::is_nothrow_copy_constructible_v<SlotT>, const Unexpected&,
-                                      const details::ExpectedCopyUnavailable&>;
+  using DataSlotT = details::expected::DataSlot<ErrorT>;
+  using CopyCtor = std::conditional_t<std::is_nothrow_copy_constructible_v<DataSlotT>, const Unexpected&,
+                                      const details::CopyUnavailable&>;
   using MoveCtor =
-      std::conditional_t<std::is_nothrow_move_constructible_v<SlotT>, Unexpected&&, details::ExpectedMoveUnavailable&&>;
-  using CopyAssign = std::conditional_t<std::is_nothrow_copy_assignable_v<SlotT>, const Unexpected&,
-                                        const details::ExpectedCopyUnavailable&>;
+      std::conditional_t<std::is_nothrow_move_constructible_v<DataSlotT>, Unexpected&&, details::MoveUnavailable&&>;
+  using CopyAssign = std::conditional_t<std::is_nothrow_copy_assignable_v<DataSlotT>, const Unexpected&,
+                                        const details::CopyUnavailable&>;
   using MoveAssign =
-      std::conditional_t<std::is_nothrow_move_assignable_v<SlotT>, Unexpected&&, details::ExpectedMoveUnavailable&&>;
+      std::conditional_t<std::is_nothrow_move_assignable_v<DataSlotT>, Unexpected&&, details::MoveUnavailable&&>;
 
 public:
   using error_type = ErrorT;
@@ -150,58 +148,61 @@ public:
   }
 
   template <typename OtherErrorT = ErrorT,
-            std::enable_if_t<!std::is_same_v<details::ExpectedUnqualified<OtherErrorT>, Unexpected>
-                                 && !std::is_same_v<details::ExpectedUnqualified<OtherErrorT>, InPlaceTag>
-                                 && details::CAN_BUILD_EXPECTED_SLOT<ErrorT, OtherErrorT>,
-                             details::ExpectedConstructor> = details::ExpectedConstructor::EXPLICIT_ERROR>
+            std::enable_if_t<!std::is_same_v<details::Unqualified<OtherErrorT>, Unexpected>
+                                 && !std::is_same_v<details::Unqualified<OtherErrorT>, InPlaceTag>
+                                 && details::expected::CAN_BUILD_DATA_SLOT<ErrorT, OtherErrorT>,
+                             details::expected::Constructor> = details::expected::Constructor::EXPLICIT_ERROR>
   // The constraint excludes this specialization from the forwarding overload.
   // NOLINTNEXTLINE(bugprone-forwarding-reference-overload)
   constexpr explicit Unexpected(OtherErrorT&& error) noexcept
-      : error_(details::expected_slot_argument<ErrorT>(std::forward<OtherErrorT>(error)))
+      : error_(details::expected::data_slot_argument<ErrorT>(std::forward<OtherErrorT>(error)))
   {
   }
 
-  template <typename... ArgsT, std::enable_if_t<details::CAN_BUILD_EXPECTED_SLOT<ErrorT, ArgsT...>,
-                                                details::ExpectedConstructor> = details::ExpectedConstructor::IN_PLACE>
+  template <typename... ArgsT,
+            std::enable_if_t<details::expected::CAN_BUILD_DATA_SLOT<ErrorT, ArgsT...>, details::expected::Constructor> =
+                details::expected::Constructor::IN_PLACE>
   constexpr explicit Unexpected(InPlaceTag /*tag*/, ArgsT&&... args) noexcept
-      : error_(details::expected_slot_argument<ErrorT>(std::forward<ArgsT>(args))...)
+      : error_(details::expected::data_slot_argument<ErrorT>(std::forward<ArgsT>(args))...)
   {
   }
 
-  constexpr details::ExpectedAccess<ErrorT, Unexpected&> error() & noexcept
+  constexpr details::expected::DataAccess<ErrorT, Unexpected&> error() & noexcept
   {
-    return details::expected_access<ErrorT>(error_);
+    return details::expected::data_access<ErrorT>(error_);
   }
-  constexpr details::ExpectedAccess<ErrorT, const Unexpected&> error() const& noexcept
+  constexpr details::expected::DataAccess<ErrorT, const Unexpected&> error() const& noexcept
   {
-    return details::expected_access<ErrorT>(error_);
+    return details::expected::data_access<ErrorT>(error_);
   }
-  constexpr details::ExpectedAccess<ErrorT, Unexpected&&> error() && noexcept
+  constexpr details::expected::DataAccess<ErrorT, Unexpected&&> error() && noexcept
   {
-    return details::expected_access<ErrorT>(std::move(error_));
+    return details::expected::data_access<ErrorT>(std::move(error_));
   }
-  constexpr details::ExpectedAccess<ErrorT, const Unexpected&&> error() const&& noexcept
+  constexpr details::expected::DataAccess<ErrorT, const Unexpected&&> error() const&& noexcept
   {
-    return details::expected_access<ErrorT>(std::move(error_));
+    return details::expected::data_access<ErrorT>(std::move(error_));
   }
 
-  template <typename OtherSlotT = SlotT,
-            std::enable_if_t<std::is_same_v<OtherSlotT, SlotT> && std::is_nothrow_swappable_v<SlotT>, std::int32_t> = 0>
+  template <typename OtherDataSlotT = DataSlotT,
+            std::enable_if_t<std::is_same_v<OtherDataSlotT, DataSlotT> && std::is_nothrow_swappable_v<DataSlotT>,
+                             std::int32_t> = 0>
   constexpr void swap(Unexpected& rhs) noexcept
   {
     using std::swap;
     swap(error_, rhs.error_);
   }
 
-  template <typename OtherSlotT = SlotT,
-            std::enable_if_t<std::is_same_v<OtherSlotT, SlotT> && std::is_nothrow_swappable_v<SlotT>, std::int32_t> = 0>
+  template <typename OtherDataSlotT = DataSlotT,
+            std::enable_if_t<std::is_same_v<OtherDataSlotT, DataSlotT> && std::is_nothrow_swappable_v<DataSlotT>,
+                             std::int32_t> = 0>
   friend constexpr void swap(Unexpected& lhs, Unexpected& rhs) noexcept
   {
     lhs.swap(rhs);
   }
 
 private:
-  SlotT error_;
+  DataSlotT error_;
 };
 
 template <typename ErrorT>
@@ -225,26 +226,26 @@ Unexpected(ErrorT) -> Unexpected<ErrorT>;
 template <typename T, typename ErrorT>
 class Expected
 {
-  static_assert(details::IS_EXPECTED_VALUE<T>,
+  static_assert(details::expected::IS_VALUE<T>,
                 "Expected requires void, a non-array value object, or an lvalue reference");
-  static_assert(details::IS_EXPECTED_ERROR<ErrorT>, "Expected requires a valid Unexpected error type");
+  static_assert(details::expected::IS_ERROR<ErrorT>, "Expected requires a valid Unexpected error type");
 
-  using ValueSlot = details::ExpectedSlot<T>;
-  using ErrorSlot = details::ExpectedSlot<ErrorT>;
-  using Storage = details::ExpectedStorage<ValueSlot, ErrorSlot>;
-  using Constructor = details::ExpectedConstructor;
-  using Operation = details::MonadicOperation;
-  using SlotKind = details::ExpectedSlotKind;
+  using ValueSlot = details::expected::DataSlot<T>;
+  using ErrorSlot = details::expected::DataSlot<ErrorT>;
+  using Storage = details::expected::Storage<ValueSlot, ErrorSlot>;
+  using Constructor = details::expected::Constructor;
+  using Operation = details::expected::MonadicOperation;
+  using DataSlotKind = details::expected::DataSlotKind;
   template <typename SelfT>
-  using ValueArgument = details::ExpectedAccess<T, SelfT>;
+  using ValueArgument = details::expected::DataAccess<T, SelfT>;
   template <typename SelfT>
-  using ErrorArgument = details::ExpectedAccess<ErrorT, SelfT>;
+  using ErrorArgument = details::expected::DataAccess<ErrorT, SelfT>;
   using ConstValue = ValueArgument<const Expected&>;
   using MovedValue = ValueArgument<Expected&&>;
   using ConstError = ErrorArgument<const Expected&>;
   using MovedError = ErrorArgument<Expected&&>;
-  using ValueFallback = std::conditional_t<std::is_reference_v<T>, details::ExpectedUnqualified<T>, T>;
-  using ErrorFallback = details::ExpectedUnqualified<ErrorT>;
+  using ValueFallback = std::conditional_t<std::is_reference_v<T>, details::Unqualified<T>, T>;
+  using ErrorFallback = details::Unqualified<ErrorT>;
 
   static_assert(std::is_nothrow_destructible_v<ValueSlot> && std::is_nothrow_destructible_v<ErrorSlot>,
                 "Expected requires nonthrowing destructors for owned payloads");
@@ -255,22 +256,22 @@ class Expected
   friend class Expected;
 
   template <typename SourceT>
-  using SourceWrapper = typename details::ExpectedSourceType<SourceT&&>::type;
+  using SourceWrapper = typename details::expected::SourceType<SourceT&&>::type;
 
   template <typename U>
   constexpr static bool can_build_value() noexcept
   {
-    using Source = details::ExpectedUnqualified<U>;
-    using Wrapper = details::ExpectedUnqualified<SourceWrapper<U>>;
-    if constexpr (std::is_void_v<T> || std::is_same_v<Wrapper, Expected> || details::IS_UNEXPECTED<Wrapper>
+    using Source = details::Unqualified<U>;
+    using Wrapper = details::Unqualified<SourceWrapper<U>>;
+    if constexpr (std::is_void_v<T> || std::is_same_v<Wrapper, Expected> || details::expected::IS_UNEXPECTED<Wrapper>
                   || std::is_same_v<Source, InPlaceTag> || std::is_same_v<Source, UnexpectedTag>
-                  || (details::IS_EXPECTED<Wrapper> && std::is_same_v<std::remove_cv_t<T>, bool>))
+                  || (details::expected::IS_EXPECTED<Wrapper> && std::is_same_v<std::remove_cv_t<T>, bool>))
     {
       return false;
     }
     else
     {
-      return details::CAN_BUILD_EXPECTED_SLOT<T, U>;
+      return details::expected::CAN_BUILD_DATA_SLOT<T, U>;
     }
   }
 
@@ -284,7 +285,7 @@ class Expected
     else
     {
       return (!std::is_reference_v<TargetT> || std::is_reference_v<SourceT>)
-          && details::CAN_BUILD_EXPECTED_SLOT<TargetT, ArgT>;
+          && details::expected::CAN_BUILD_DATA_SLOT<TargetT, ArgT>;
     }
   }
 
@@ -297,9 +298,9 @@ class Expected
   constexpr static bool can_convert_expected() noexcept
   {
     using Wrapper = SourceWrapper<SourceT>;
-    using Source = details::ExpectedUnqualified<Wrapper>;
-    if constexpr (!details::IS_EXPECTED<Source> || std::is_same_v<Source, Expected>
-                  || (std::is_reference_v<T> && details::CAN_BUILD_EXPECTED_SLOT<T, SourceT>))
+    using Source = details::Unqualified<Wrapper>;
+    if constexpr (!details::expected::IS_EXPECTED<Source> || std::is_same_v<Source, Expected>
+                  || (std::is_reference_v<T> && details::expected::CAN_BUILD_DATA_SLOT<T, SourceT>))
     {
       return false;
     }
@@ -308,8 +309,8 @@ class Expected
       return (std::is_void_v<T> || std::is_reference_v<T> || std::is_same_v<std::remove_cv_t<T>, bool>
               || !CONVERTS_FROM_WRAPPER<T, Source>)
           && !CONVERTS_FROM_WRAPPER<Unexpected<ErrorT>, Source>
-          && can_convert_slot<T, typename Source::value_type, details::ExpectedValueArgument<Wrapper>>()
-          && can_convert_slot<ErrorT, typename Source::error_type, details::ExpectedErrorArgument<Wrapper>>();
+          && can_convert_slot<T, typename Source::value_type, details::expected::ValueArgument<Wrapper>>()
+          && can_convert_slot<ErrorT, typename Source::error_type, details::expected::ErrorArgument<Wrapper>>();
     }
   }
 
@@ -322,8 +323,8 @@ class Expected
     if constexpr (can_convert_expected<SourceT>())
     {
       using Wrapper = SourceWrapper<SourceT>;
-      return IMPLICITLY_CONVERTS<T, details::ExpectedValueArgument<Wrapper>>
-          && IMPLICITLY_CONVERTS<ErrorT, details::ExpectedErrorArgument<Wrapper>>;
+      return IMPLICITLY_CONVERTS<T, details::expected::ValueArgument<Wrapper>>
+          && IMPLICITLY_CONVERTS<ErrorT, details::expected::ErrorArgument<Wrapper>>;
     }
     return false;
   }
@@ -331,11 +332,11 @@ class Expected
   template <typename SourceT>
   constexpr static bool can_convert_unexpected() noexcept
   {
-    using Source = details::ExpectedUnqualified<SourceWrapper<SourceT>>;
-    if constexpr (details::IS_UNEXPECTED<Source>)
+    using Source = details::Unqualified<SourceWrapper<SourceT>>;
+    if constexpr (details::expected::IS_UNEXPECTED<Source>)
     {
       return can_convert_slot<ErrorT, typename Source::error_type,
-                              details::ExpectedErrorArgument<SourceWrapper<SourceT>>>();
+                              details::expected::ErrorArgument<SourceWrapper<SourceT>>>();
     }
     return false;
   }
@@ -345,7 +346,7 @@ class Expected
   {
     if constexpr (can_convert_unexpected<SourceT>())
     {
-      return std::is_convertible_v<details::ExpectedErrorArgument<SourceWrapper<SourceT>>, ErrorT>;
+      return std::is_convertible_v<details::expected::ErrorArgument<SourceWrapper<SourceT>>, ErrorT>;
     }
     return false;
   }
@@ -355,7 +356,7 @@ class Expected
   {
     if (!rhs.has_value())
     {
-      return Storage(UNEXPECTED, details::expected_slot_argument<ErrorT>(std::forward<SourceT>(rhs).raw_error()));
+      return Storage(UNEXPECTED, details::expected::data_slot_argument<ErrorT>(std::forward<SourceT>(rhs).raw_error()));
     }
     if constexpr (std::is_void_v<T>)
     {
@@ -363,28 +364,37 @@ class Expected
     }
     else
     {
-      return Storage(IN_PLACE, details::expected_slot_argument<T>(std::forward<SourceT>(rhs).raw_value()));
+      return Storage(IN_PLACE, details::expected::data_slot_argument<T>(std::forward<SourceT>(rhs).raw_value()));
     }
   }
 
-  constexpr ValueArgument<Expected&> raw_value() & noexcept { return details::expected_access<T>(storage_.value); }
-  constexpr ConstValue raw_value() const& noexcept { return details::expected_access<T>(storage_.value); }
-  constexpr MovedValue raw_value() && noexcept { return details::expected_access<T>(std::move(storage_.value)); }
+  constexpr ValueArgument<Expected&> raw_value() & noexcept
+  {
+    return details::expected::data_access<T>(storage_.value);
+  }
+  constexpr ConstValue raw_value() const& noexcept { return details::expected::data_access<T>(storage_.value); }
+  constexpr MovedValue raw_value() && noexcept { return details::expected::data_access<T>(std::move(storage_.value)); }
   constexpr ValueArgument<const Expected&&> raw_value() const&& noexcept
   {
-    return details::expected_access<T>(std::move(storage_.value));
+    return details::expected::data_access<T>(std::move(storage_.value));
   }
-  constexpr ErrorArgument<Expected&> raw_error() & noexcept { return details::expected_access<ErrorT>(storage_.error); }
-  constexpr ConstError raw_error() const& noexcept { return details::expected_access<ErrorT>(storage_.error); }
-  constexpr MovedError raw_error() && noexcept { return details::expected_access<ErrorT>(std::move(storage_.error)); }
+  constexpr ErrorArgument<Expected&> raw_error() & noexcept
+  {
+    return details::expected::data_access<ErrorT>(storage_.error);
+  }
+  constexpr ConstError raw_error() const& noexcept { return details::expected::data_access<ErrorT>(storage_.error); }
+  constexpr MovedError raw_error() && noexcept
+  {
+    return details::expected::data_access<ErrorT>(std::move(storage_.error));
+  }
   constexpr ErrorArgument<const Expected&&> raw_error() const&& noexcept
   {
-    return details::expected_access<ErrorT>(std::move(storage_.error));
+    return details::expected::data_access<ErrorT>(std::move(storage_.error));
   }
 
   template <typename TagT, typename F>
-  constexpr Expected(TagT tag, details::ExpectedInvoke invoke, F&& f) noexcept
-      : storage_{tag, invoke, std::forward<F>(f)}
+  constexpr Expected(TagT tag, details::expected::InvokeTag invoke_tag, F&& f) noexcept
+      : storage_{tag, invoke_tag, std::forward<F>(f)}
   {
   }
 
@@ -395,7 +405,8 @@ public:
   template <typename U>
   using rebind = Expected<U, ErrorT>;
 
-  template <typename U = T, std::enable_if_t<details::CAN_BUILD_EXPECTED_SLOT<U>, Constructor> = Constructor::DEFAULT>
+  template <typename U = T,
+            std::enable_if_t<details::expected::CAN_BUILD_DATA_SLOT<U>, Constructor> = Constructor::DEFAULT>
   constexpr Expected() noexcept : storage_{IN_PLACE}
   {
   }
@@ -405,14 +416,15 @@ public:
   template <typename U = std::remove_cv_t<T>, std::enable_if_t<can_build_value<U>() && std::is_convertible_v<U, T>,
                                                                Constructor> = Constructor::IMPLICIT_VALUE>
   // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor, google-explicit-constructor)
-  constexpr Expected(U&& val) noexcept : storage_{IN_PLACE, details::expected_slot_argument<T>(std::forward<U>(val))}
+  constexpr Expected(U&& val) noexcept
+      : storage_{IN_PLACE, details::expected::data_slot_argument<T>(std::forward<U>(val))}
   {
   }
 
   template <typename U = std::remove_cv_t<T>, std::enable_if_t<can_build_value<U>() && !std::is_convertible_v<U, T>,
                                                                Constructor> = Constructor::EXPLICIT_VALUE>
   constexpr explicit Expected(U&& val) noexcept
-      : storage_{IN_PLACE, details::expected_slot_argument<T>(std::forward<U>(val))}
+      : storage_{IN_PLACE, details::expected::data_slot_argument<T>(std::forward<U>(val))}
   {
   }
 
@@ -437,7 +449,7 @@ public:
   constexpr Expected(SourceT&& rhs) noexcept
       : storage_{
             UNEXPECTED,
-            details::expected_slot_argument<ErrorT>(
+            details::expected::data_slot_argument<ErrorT>(
                 static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error()),
         }
   {
@@ -448,7 +460,7 @@ public:
   constexpr explicit Expected(SourceT&& rhs) noexcept
       : storage_{
             UNEXPECTED,
-            details::expected_slot_argument<ErrorT>(
+            details::expected::data_slot_argument<ErrorT>(
                 static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error()),
         }
   {
@@ -456,47 +468,47 @@ public:
   // NOLINTEND(bugprone-forwarding-reference-overload)
 
   template <typename... ArgsT,
-            std::enable_if_t<!std::is_reference_v<T> && details::CAN_BUILD_EXPECTED_SLOT<T, ArgsT...>, Constructor> =
-                Constructor::IN_PLACE>
+            std::enable_if_t<!std::is_reference_v<T> && details::expected::CAN_BUILD_DATA_SLOT<T, ArgsT...>,
+                             Constructor> = Constructor::IN_PLACE>
   constexpr explicit Expected(InPlaceTag /*tag*/, ArgsT&&... args) noexcept
       : storage_{IN_PLACE, std::forward<ArgsT>(args)...}
   {
   }
 
-  template <typename... ArgsT,
-            std::enable_if_t<details::CAN_BUILD_EXPECTED_SLOT<ErrorT, ArgsT...>, Constructor> = Constructor::ERROR>
+  template <typename... ArgsT, std::enable_if_t<details::expected::CAN_BUILD_DATA_SLOT<ErrorT, ArgsT...>, Constructor> =
+                                   Constructor::ERROR>
   constexpr explicit Expected(UnexpectedTag /*tag*/, ArgsT&&... args) noexcept
-      : storage_{UNEXPECTED, details::expected_slot_argument<ErrorT>(std::forward<ArgsT>(args))...}
+      : storage_{UNEXPECTED, details::expected::data_slot_argument<ErrorT>(std::forward<ArgsT>(args))...}
   {
   }
 
   template <typename U = std::remove_cv_t<T>,
             std::enable_if_t<can_build_value<U>()
-                                 && std::is_nothrow_assignable_v<ValueSlot&, details::ExpectedSlotArgument<T, U>>,
+                                 && std::is_nothrow_assignable_v<ValueSlot&, details::expected::DataSlotArgument<T, U>>,
                              std::int32_t> = 0>
   Expected& operator=(U&& val) noexcept
   {
-    storage_.template assign<SlotKind::VALUE>(details::expected_slot_argument<T>(std::forward<U>(val)));
+    storage_.template assign<DataSlotKind::VALUE>(details::expected::data_slot_argument<T>(std::forward<U>(val)));
     return *this;
   }
 
   template <typename SourceT, std::enable_if_t<can_convert_unexpected<SourceT>(), std::int32_t> = 0,
             std::enable_if_t<std::is_nothrow_assignable_v<
-                                 ErrorSlot&, details::ExpectedSlotArgument<
-                                                 ErrorT, details::ExpectedErrorArgument<SourceWrapper<SourceT>>>>,
+                                 ErrorSlot&, details::expected::DataSlotArgument<
+                                                 ErrorT, details::expected::ErrorArgument<SourceWrapper<SourceT>>>>,
                              std::int32_t> = 0>
   Expected& operator=(SourceT&& rhs) noexcept
   {
-    storage_.template assign<SlotKind::ERROR>(details::expected_slot_argument<ErrorT>(
+    storage_.template assign<DataSlotKind::ERROR>(details::expected::data_slot_argument<ErrorT>(
         static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error()));
     return *this;
   }
 
-  template <typename... ArgsT, std::enable_if_t<details::CAN_BUILD_EXPECTED_SLOT<T, ArgsT...>, std::int32_t> = 0>
+  template <typename... ArgsT, std::enable_if_t<details::expected::CAN_BUILD_DATA_SLOT<T, ArgsT...>, std::int32_t> = 0>
   ValueArgument<Expected&> emplace(ArgsT&&... args) noexcept
   {
-    return details::expected_access<T>(
-        storage_.template replace<SlotKind::VALUE>(details::expected_slot_argument<T>(std::forward<ArgsT>(args))...));
+    return details::expected::data_access<T>(storage_.template replace<DataSlotKind::VALUE>(
+        details::expected::data_slot_argument<T>(std::forward<ArgsT>(args))...));
   }
 
   template <typename ValueSlotT = ValueSlot, typename OtherErrorT = ErrorSlot,
@@ -544,7 +556,7 @@ public:
   // The macro supplies function names and type template names, which cannot be parenthesized.
   // NOLINTBEGIN(cppcoreguidelines-macro-usage, bugprone-macro-parentheses)
 #define RTW_EXPECTED_ACCESSOR(name, result, raw, pre, condition, diagnostic)                                           \
-  constexpr result<Expected&> name() & noexcept                                                                        \
+  constexpr result<Expected&> name()& noexcept                                                                         \
   {                                                                                                                    \
     pre(condition, diagnostic);                                                                                        \
     return raw();                                                                                                      \
@@ -554,7 +566,7 @@ public:
     pre(condition, diagnostic);                                                                                        \
     return raw();                                                                                                      \
   }                                                                                                                    \
-  constexpr result<Expected&&> name() && noexcept                                                                      \
+  constexpr result<Expected&&> name()&& noexcept                                                                       \
   {                                                                                                                    \
     pre(condition, diagnostic);                                                                                        \
     return std::move(*this).raw();                                                                                     \
@@ -575,7 +587,7 @@ public:
   // NOLINTEND(cppcoreguidelines-macro-usage, bugprone-macro-parentheses)
 
   template <typename U = ValueFallback,
-            std::enable_if_t<!std::is_void_v<ValueFallback> && details::EXPECTED_CAN_FALL_BACK<ValueFallback, U>
+            std::enable_if_t<!std::is_void_v<ValueFallback> && details::expected::CAN_FALL_BACK<ValueFallback, U>
                                  && std::is_nothrow_constructible_v<ValueFallback, ConstValue>,
                              std::int32_t> = 0>
   constexpr ValueFallback value_or(U&& fallback) const& noexcept
@@ -585,7 +597,7 @@ public:
   }
 
   template <typename U = ValueFallback,
-            std::enable_if_t<!std::is_void_v<ValueFallback> && details::EXPECTED_CAN_FALL_BACK<ValueFallback, U>
+            std::enable_if_t<!std::is_void_v<ValueFallback> && details::expected::CAN_FALL_BACK<ValueFallback, U>
                                  && std::is_nothrow_constructible_v<ValueFallback, MovedValue>,
                              std::int32_t> = 0>
   constexpr ValueFallback value_or(U&& fallback) && noexcept
@@ -595,7 +607,7 @@ public:
   }
 
   template <typename OtherErrorT = ErrorFallback,
-            std::enable_if_t<details::EXPECTED_CAN_FALL_BACK<ErrorFallback, OtherErrorT>
+            std::enable_if_t<details::expected::CAN_FALL_BACK<ErrorFallback, OtherErrorT>
                                  && std::is_nothrow_constructible_v<ErrorFallback, ConstError>,
                              std::int32_t> = 0>
   constexpr ErrorFallback error_or(OtherErrorT&& fallback) const& noexcept
@@ -605,7 +617,7 @@ public:
   }
 
   template <typename OtherErrorT = ErrorFallback,
-            std::enable_if_t<details::EXPECTED_CAN_FALL_BACK<ErrorFallback, OtherErrorT>
+            std::enable_if_t<details::expected::CAN_FALL_BACK<ErrorFallback, OtherErrorT>
                                  && std::is_nothrow_constructible_v<ErrorFallback, MovedError>,
                              std::int32_t> = 0>
   constexpr ErrorFallback error_or(OtherErrorT&& fallback) && noexcept
@@ -632,7 +644,7 @@ private:
       std::conditional_t<TRANSFORMS<OPERATION>,
                          std::conditional_t<INVOKES_VALUE<OPERATION>, Expected<std::remove_cv_t<ResultT>, ErrorT>,
                                             Expected<T, std::remove_cv_t<ResultT>>>,
-                         details::ExpectedUnqualified<ResultT>>;
+                         details::Unqualified<ResultT>>;
 
   template <Operation OPERATION, typename SelfT, typename F>
   constexpr static bool can_invoke() noexcept
@@ -649,8 +661,8 @@ private:
     {
       using Result = typename InvokeResult<OPERATION, SelfT, F>::type;
       constexpr bool CAN_PROPAGATE =
-          ON_VALUE ? details::CAN_BUILD_EXPECTED_SLOT<ErrorT, ErrorArgument<SelfT>>
-                   : (std::is_void_v<T> || details::CAN_BUILD_EXPECTED_SLOT<T, ValueArgument<SelfT>>);
+          ON_VALUE ? details::expected::CAN_BUILD_DATA_SLOT<ErrorT, ErrorArgument<SelfT>>
+                   : (std::is_void_v<T> || details::expected::CAN_BUILD_DATA_SLOT<T, ValueArgument<SelfT>>);
       if constexpr (!CAN_PROPAGATE)
       {
         return false;
@@ -658,21 +670,21 @@ private:
       else if constexpr (TRANSFORMS<OPERATION>)
       {
         using Payload = std::remove_cv_t<Result>;
-        if constexpr (ON_VALUE ? details::IS_EXPECTED_VALUE<Payload> : details::IS_EXPECTED_ERROR<Payload>)
+        if constexpr (ON_VALUE ? details::expected::IS_VALUE<Payload> : details::expected::IS_ERROR<Payload>)
         {
-          return !details::IS_TEMPORARY_INITIALIZER_LIST<Result>
-              && std::is_nothrow_destructible_v<details::ExpectedSlot<Payload>>;
+          return !details::expected::IS_TEMPORARY_INITIALIZER_LIST<Result>
+              && std::is_nothrow_destructible_v<details::expected::DataSlot<Payload>>;
         }
         return false;
       }
       else
       {
-        using Wrapper = details::ExpectedUnqualified<Result>;
-        if constexpr (details::IS_EXPECTED<Wrapper>)
+        using Wrapper = details::Unqualified<Result>;
+        if constexpr (details::expected::IS_EXPECTED<Wrapper>)
         {
           return (ON_VALUE ? std::is_same_v<ErrorT, typename Wrapper::error_type>
                            : std::is_same_v<T, typename Wrapper::value_type>)
-              && details::CAN_RETURN_EXPECTED<Wrapper, Result>;
+              && details::expected::CAN_RETURN_EXPECTED<Wrapper, Result>;
         }
         return false;
       }
@@ -711,7 +723,7 @@ private:
     {
       return ResultT{
           IN_PLACE,
-          details::ExpectedInvoke::CALL,
+          details::expected::INVOKE,
           [&self]() noexcept -> ValueSlot { return std::addressof(std::forward<SelfT>(self).raw_value()); },
       };
     }
@@ -742,7 +754,7 @@ private:
     }
     else
     {
-      auto invoke = [&self, &f]() noexcept -> details::ExpectedSlot<std::remove_cv_t<Result>>
+      auto invoke = [&self, &f]() noexcept -> details::expected::DataSlot<std::remove_cv_t<Result>>
       {
         if constexpr (std::is_lvalue_reference_v<Result>)
         {
@@ -755,11 +767,11 @@ private:
       };
       if constexpr (INVOKES_VALUE<OPERATION>)
       {
-        return Wrapper{IN_PLACE, details::ExpectedInvoke::CALL, invoke};
+        return Wrapper{IN_PLACE, details::expected::INVOKE, invoke};
       }
       else
       {
-        return Wrapper{UNEXPECTED, details::ExpectedInvoke::CALL, invoke};
+        return Wrapper{UNEXPECTED, details::expected::INVOKE, invoke};
       }
     }
   }
@@ -769,7 +781,7 @@ public:
   // NOLINTBEGIN(cppcoreguidelines-macro-usage)
 #define RTW_EXPECTED_MONADIC(name, operation)                                                                          \
   template <typename F, std::enable_if_t<can_invoke<operation, Expected&, F>(), std::int32_t> = 0>                     \
-  constexpr MonadicResult<operation, Expected&, F> name(F&& f) & noexcept                                              \
+  constexpr MonadicResult<operation, Expected&, F> name(F&& f)& noexcept                                               \
   {                                                                                                                    \
     return monadic<operation>(*this, std::forward<F>(f));                                                              \
   }                                                                                                                    \
@@ -779,7 +791,7 @@ public:
     return monadic<operation>(*this, std::forward<F>(f));                                                              \
   }                                                                                                                    \
   template <typename F, std::enable_if_t<can_invoke<operation, Expected&&, F>(), std::int32_t> = 0>                    \
-  constexpr MonadicResult<operation, Expected&&, F> name(F&& f) && noexcept                                            \
+  constexpr MonadicResult<operation, Expected&&, F> name(F&& f)&& noexcept                                             \
   {                                                                                                                    \
     return monadic<operation>(std::move(*this), std::forward<F>(f));                                                   \
   }                                                                                                                    \
@@ -800,7 +812,7 @@ private:
   Storage storage_;
 };
 
-namespace details
+namespace details::expected
 {
 template <typename LeftT, typename RightT, typename = void>
 constexpr inline bool EXPECTED_EQUAL = false;
@@ -812,23 +824,24 @@ constexpr inline bool EXPECTED_EQUAL<
 
 template <typename T>
 using ObservedExpected = std::add_lvalue_reference_t<std::add_const_t<T>>;
-} // namespace details
+} // namespace details::expected
 
-template <
-    typename ErrorT, typename OtherErrorT,
-    std::enable_if_t<details::EXPECTED_EQUAL<details::ObservedExpected<ErrorT>, details::ObservedExpected<OtherErrorT>>,
-                     std::int32_t> = 0>
+template <typename ErrorT, typename OtherErrorT,
+          std::enable_if_t<details::expected::EXPECTED_EQUAL<details::expected::ObservedExpected<ErrorT>,
+                                                             details::expected::ObservedExpected<OtherErrorT>>,
+                           std::int32_t> = 0>
 constexpr bool operator==(const Unexpected<ErrorT>& lhs, const Unexpected<OtherErrorT>& rhs) noexcept
 {
   return static_cast<bool>(lhs.error() == rhs.error());
 }
 
 template <typename T, typename ErrorT, typename U, typename OtherErrorT,
-          std::enable_if_t<
-              ((std::is_void_v<T> && std::is_void_v<U>)
-               || details::EXPECTED_EQUAL<details::ObservedExpected<T>, details::ObservedExpected<U>>)
-                  && details::EXPECTED_EQUAL<details::ObservedExpected<ErrorT>, details::ObservedExpected<OtherErrorT>>,
-              std::int32_t> = 0>
+          std::enable_if_t<((std::is_void_v<T> && std::is_void_v<U>)
+                            || details::expected::EXPECTED_EQUAL<details::expected::ObservedExpected<T>,
+                                                                 details::expected::ObservedExpected<U>>)
+                               && details::expected::EXPECTED_EQUAL<details::expected::ObservedExpected<ErrorT>,
+                                                                    details::expected::ObservedExpected<OtherErrorT>>,
+                           std::int32_t> = 0>
 constexpr bool operator==(const Expected<T, ErrorT>& lhs, const Expected<U, OtherErrorT>& rhs) noexcept
 {
   if (lhs.has_value() != rhs.has_value())
@@ -847,8 +860,8 @@ constexpr bool operator==(const Expected<T, ErrorT>& lhs, const Expected<U, Othe
 }
 
 template <typename T, typename ErrorT, typename U,
-          std::enable_if_t<!details::IS_EXPECTED<U> && !details::IS_UNEXPECTED<U>
-                               && details::EXPECTED_EQUAL<details::ObservedExpected<T>, const U&>,
+          std::enable_if_t<!details::expected::IS_EXPECTED<U> && !details::expected::IS_UNEXPECTED<U>
+                               && details::expected::EXPECTED_EQUAL<details::expected::ObservedExpected<T>, const U&>,
                            std::int32_t> = 0>
 constexpr bool operator==(const Expected<T, ErrorT>& lhs, const U& rhs) noexcept
 {
@@ -856,36 +869,36 @@ constexpr bool operator==(const Expected<T, ErrorT>& lhs, const U& rhs) noexcept
 }
 
 template <typename T, typename ErrorT, typename U,
-          std::enable_if_t<!details::IS_EXPECTED<U> && !details::IS_UNEXPECTED<U>
-                               && details::EXPECTED_EQUAL<details::ObservedExpected<T>, const U&>,
+          std::enable_if_t<!details::expected::IS_EXPECTED<U> && !details::expected::IS_UNEXPECTED<U>
+                               && details::expected::EXPECTED_EQUAL<details::expected::ObservedExpected<T>, const U&>,
                            std::int32_t> = 0>
 constexpr bool operator==(const U& lhs, const Expected<T, ErrorT>& rhs) noexcept
 {
   return rhs == lhs;
 }
 
-template <
-    typename T, typename ErrorT, typename OtherErrorT,
-    std::enable_if_t<details::EXPECTED_EQUAL<details::ObservedExpected<ErrorT>, details::ObservedExpected<OtherErrorT>>,
-                     std::int32_t> = 0>
+template <typename T, typename ErrorT, typename OtherErrorT,
+          std::enable_if_t<details::expected::EXPECTED_EQUAL<details::expected::ObservedExpected<ErrorT>,
+                                                             details::expected::ObservedExpected<OtherErrorT>>,
+                           std::int32_t> = 0>
 constexpr bool operator==(const Expected<T, ErrorT>& lhs, const Unexpected<OtherErrorT>& rhs) noexcept
 {
   return !lhs.has_value() && static_cast<bool>(lhs.error() == rhs.error());
 }
 
-template <
-    typename T, typename ErrorT, typename OtherErrorT,
-    std::enable_if_t<details::EXPECTED_EQUAL<details::ObservedExpected<ErrorT>, details::ObservedExpected<OtherErrorT>>,
-                     std::int32_t> = 0>
+template <typename T, typename ErrorT, typename OtherErrorT,
+          std::enable_if_t<details::expected::EXPECTED_EQUAL<details::expected::ObservedExpected<ErrorT>,
+                                                             details::expected::ObservedExpected<OtherErrorT>>,
+                           std::int32_t> = 0>
 constexpr bool operator==(const Unexpected<OtherErrorT>& lhs, const Expected<T, ErrorT>& rhs) noexcept
 {
   return rhs == lhs;
 }
 
 template <typename LeftT, typename RightT,
-          std::enable_if_t<(details::IS_EXPECTED<LeftT> || details::IS_EXPECTED<RightT> || details::IS_UNEXPECTED<LeftT>
-                            || details::IS_UNEXPECTED<RightT>)
-                               && details::EXPECTED_EQUAL<const LeftT&, const RightT&>,
+          std::enable_if_t<(details::expected::IS_EXPECTED<LeftT> || details::expected::IS_EXPECTED<RightT>
+                            || details::expected::IS_UNEXPECTED<LeftT> || details::expected::IS_UNEXPECTED<RightT>)
+                               && details::expected::EXPECTED_EQUAL<const LeftT&, const RightT&>,
                            std::int32_t> = 0>
 constexpr bool operator!=(const LeftT& lhs, const RightT& rhs) noexcept
 {
