@@ -2,25 +2,31 @@
 
 #include "multiprecision/rational.h"
 #include "stl/contracts.h"
+#include "stl/expected.h"
 
 #include <cstdint>
-#include <optional>
 
 namespace rtw::time
 {
+
+enum class TimeError : std::uint8_t
+{
+  INVALID_INPUT,
+  OVERFLOW,
+};
 
 class Duration
 {
 public:
   constexpr Duration() noexcept = default;
 
-  static constexpr std::optional<Duration> from_seconds(const std::int64_t numerator,
-                                                       const std::int64_t denominator = 1) noexcept
+  static constexpr stl::Expected<Duration, TimeError> from_seconds(const std::int64_t numerator,
+                                                                  const std::int64_t denominator = 1) noexcept
   {
-    if (denominator <= 0)
+    if (const bool valid = denominator > 0; !valid)
     {
-      RTW_PRE(denominator > 0, "Duration denominator must be positive");
-      return std::nullopt;
+      RTW_PRE(valid, "Duration denominator must be positive");
+      return stl::Unexpected{TimeError::INVALID_INPUT};
     }
     return Duration{multiprecision::Rational64{numerator, denominator}};
   }
@@ -47,23 +53,23 @@ public:
   constexpr TimePoint() noexcept = default;
   explicit constexpr TimePoint(const Duration offset) noexcept : offset_{offset} {}
 
-  constexpr std::optional<TimePoint> operator+(const Duration duration) const noexcept
+  constexpr stl::Expected<TimePoint, TimeError> operator+(const Duration duration) const noexcept
   {
     if (const auto result = offset_.seconds_.checked_add(duration.seconds_))
     {
       return TimePoint{Duration{*result}};
     }
-    return std::nullopt;
+    return stl::Unexpected{TimeError::OVERFLOW};
   }
 
   /// Both points must belong to the same timeline.
-  constexpr std::optional<Duration> operator-(const TimePoint other) const noexcept
+  constexpr stl::Expected<Duration, TimeError> operator-(const TimePoint other) const noexcept
   {
     if (const auto result = offset_.seconds_.checked_subtract(other.offset_.seconds_))
     {
       return Duration{*result};
     }
-    return std::nullopt;
+    return stl::Unexpected{TimeError::OVERFLOW};
   }
 
   // Comparisons require points on the same timeline.
@@ -81,30 +87,30 @@ private:
 class Period
 {
 public:
-  static constexpr std::optional<Period> from_duration(const Duration duration) noexcept
+  static constexpr stl::Expected<Period, TimeError> from_duration(const Duration duration) noexcept
   {
-    if (duration.seconds_.numerator() <= 0)
+    if (const bool valid = duration.seconds_.numerator() > 0; !valid)
     {
-      RTW_PRE(duration.seconds_.numerator() > 0, "Period must be positive");
-      return std::nullopt;
+      RTW_PRE(valid, "Period must be positive");
+      return stl::Unexpected{TimeError::INVALID_INPUT};
     }
     return Period{duration};
   }
 
   constexpr Duration duration() const noexcept { return duration_; }
 
-  constexpr std::optional<Duration> operator*(const std::int64_t index) const noexcept
+  constexpr stl::Expected<Duration, TimeError> operator*(const std::int64_t index) const noexcept
   {
-    if (index < 0)
+    if (const bool valid = index >= 0; !valid)
     {
-      RTW_PRE(index >= 0, "Activation index must be nonnegative");
-      return std::nullopt;
+      RTW_PRE(valid, "Activation index must be nonnegative");
+      return stl::Unexpected{TimeError::INVALID_INPUT};
     }
     if (const auto result = duration_.seconds_.checked_multiply(multiprecision::Rational64{index}))
     {
       return Duration{*result};
     }
-    return std::nullopt;
+    return stl::Unexpected{TimeError::OVERFLOW};
   }
 
 private:
@@ -118,13 +124,13 @@ private:
 class Frequency
 {
 public:
-  static constexpr std::optional<Frequency> from_hertz(const std::int64_t numerator,
-                                                      const std::int64_t denominator = 1) noexcept
+  static constexpr stl::Expected<Frequency, TimeError> from_hertz(const std::int64_t numerator,
+                                                                 const std::int64_t denominator = 1) noexcept
   {
-    if (numerator <= 0 || denominator <= 0)
+    if (const bool valid = numerator > 0 && denominator > 0; !valid)
     {
-      RTW_PRE(numerator > 0 && denominator > 0, "Frequency numerator and denominator must be positive");
-      return std::nullopt;
+      RTW_PRE(valid, "Frequency numerator and denominator must be positive");
+      return stl::Unexpected{TimeError::INVALID_INPUT};
     }
     return Frequency{multiprecision::Rational64{numerator, denominator}};
   }

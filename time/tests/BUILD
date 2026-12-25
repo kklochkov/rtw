@@ -6,6 +6,7 @@ cc_test_with_llvm_symbolizer(
     srcs = ["logical_time_test.cpp"],
     tags = ["no-clang-tidy"],
     deps = [
+        "//stl",
         "//time",
         "@googletest//:gtest_main",
     ],

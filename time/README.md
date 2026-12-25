@@ -27,13 +27,13 @@ of a logical deadline.
 
 | Expression | Result |
 |---|---|
-| `Duration::from_seconds(numerator, denominator = 1)` | An optional signed duration in exact seconds |
+| `Duration::from_seconds(numerator, denominator = 1)` | A checked signed duration in exact seconds |
 | `TimePoint{}` / `TimePoint{offset}` | The timeline's epoch / a point at a signed offset from it |
-| `Period::from_duration(duration)` | An optional positive period |
-| `Frequency::from_hertz(numerator, denominator = 1)` | An optional positive frequency in exact hertz |
+| `Period::from_duration(duration)` | A checked positive period |
+| `Frequency::from_hertz(numerator, denominator = 1)` | A checked positive frequency in exact hertz |
 | `frequency.period()` / `period.duration()` | The exact reciprocal period / the period as a duration |
-| `point + duration` / `later - earlier` | An optional time point / an optional signed duration |
-| `period * index` | An optional duration; the index is a nonnegative `std::int64_t` |
+| `point + duration` / `later - earlier` | A checked time point / a checked signed duration |
+| `period * index` | A checked duration; the index is a nonnegative `std::int64_t` |
 
 `Duration{}` is zero. Fraction factories take signed 64-bit integers and
 require a positive denominator. The caller must only compare or subtract
@@ -45,16 +45,23 @@ Time values are exact rational seconds backed by `Rational64`. The backing
 type is an implementation detail. A time value is representable when its
 reduced numerator and positive denominator both fit in signed 64-bit integers.
 
-Checked arithmetic returns `std::nullopt` if the reduced result of a valid
-operation is out of range, in every contract mode. Contracts diagnose
-precondition violations, such as a nonpositive period. If the contract mode
-allows execution to continue, an operation with invalid inputs returns
-`std::nullopt` without producing a value.
+Checked operations return `stl::Expected<T, TimeError>`. If the reduced result
+of a valid operation is out of range, the error is `TimeError::OVERFLOW` in
+every contract mode. Contracts diagnose precondition violations, such as a
+nonpositive period. If the contract mode lets execution continue, invalid input
+returns `TimeError::INVALID_INPUT`.
 
 ## Periodic deadlines
 
 Compute each deadline in two checked steps: `period * index`, then
-`origin + offset`. Either step can return `std::nullopt`.
+`origin + offset`. To carry the first error through the calculation, use
+`and_then`:
+
+```cpp
+const auto deadline = (period * index).and_then(
+    [origin](rtw::time::Duration offset) noexcept { return origin + offset; });
+```
+
 For a period of `1/240 s`, index 240 is exactly one second after the origin.
 There is no cumulative drift from rounding each period. The scheduler owns
 the activation index and decides whether the first activation is due at the

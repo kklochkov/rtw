@@ -1,5 +1,7 @@
 #include "time/logical_time.h"
 
+#include "stl/expected.h"
+
 #include <gtest/gtest.h>
 
 #include <cstdint>
@@ -49,20 +51,43 @@ TEST(LogicalTimeTest, arithmetic_rejects_out_of_range_results)
   constexpr TimePoint earlier{Duration::from_seconds(-1).value()};
   constexpr auto period = Period::from_duration(duration).value();
 
-  EXPECT_FALSE((latest + one).has_value());
-  EXPECT_FALSE((latest - earlier).has_value());
-  EXPECT_FALSE((period * 2).has_value());
+  static_assert((latest + one).error() == TimeError::OVERFLOW);
+  static_assert((latest - earlier).error() == TimeError::OVERFLOW);
+  static_assert((period * 2).error() == TimeError::OVERFLOW);
+}
+
+TEST(LogicalTimeTest, deadline_chain_propagates_the_first_failure)
+{
+  constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
+  constexpr auto duration = Duration::from_seconds(MAX).value();
+  constexpr auto period = Period::from_duration(duration).value();
+  constexpr TimePoint origin{Duration::from_seconds(1).value()};
+
+  bool added_offset = false;
+  const auto add_offset = [origin, &added_offset](Duration offset) noexcept
+  {
+    added_offset = true;
+    return origin + offset;
+  };
+  EXPECT_EQ((period * 2).and_then(add_offset), stl::Unexpected{TimeError::OVERFLOW});
+  EXPECT_FALSE(added_offset);
+
+  EXPECT_EQ((period * 1).and_then(add_offset), stl::Unexpected{TimeError::OVERFLOW});
+  EXPECT_TRUE(added_offset);
+
+  EXPECT_EQ((period * 0).and_then(add_offset), origin);
 }
 
 TEST(LogicalTimeTest, invalid_inputs_cannot_produce_time_values)
 {
   const auto period = Frequency::from_hertz(1).value().period();
 #if defined(RTW_CONTRACTS_IGNORE) || defined(RTW_CONTRACTS_OBSERVE)
-  EXPECT_FALSE(Duration::from_seconds(1, 0).has_value());
-  EXPECT_FALSE(Period::from_duration(Duration{}).has_value());
-  EXPECT_FALSE(Frequency::from_hertz(1, -1).has_value());
-  EXPECT_FALSE(Frequency::from_hertz(0).has_value());
-  EXPECT_FALSE((period * -1).has_value());
+  constexpr stl::Unexpected invalid_input{TimeError::INVALID_INPUT};
+  EXPECT_EQ(Duration::from_seconds(1, 0), invalid_input);
+  EXPECT_EQ(Period::from_duration(Duration{}), invalid_input);
+  EXPECT_EQ(Frequency::from_hertz(1, -1), invalid_input);
+  EXPECT_EQ(Frequency::from_hertz(0), invalid_input);
+  EXPECT_EQ(period * -1, invalid_input);
 #else
   EXPECT_DEATH((void)Duration::from_seconds(1, 0), ".*");
   EXPECT_DEATH((void)Period::from_duration(Duration{}), ".*");
