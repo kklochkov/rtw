@@ -77,6 +77,14 @@ enum class ExpectedConstructor : std::uint8_t
   ERROR,
 };
 
+enum class MonadicOperation : std::uint8_t
+{
+  AND_THEN,
+  OR_ELSE,
+  TRANSFORM,
+  TRANSFORM_ERROR,
+};
+
 template <typename T>
 constexpr inline bool IS_EXPECTED_OBJECT =
     std::is_object_v<std::remove_reference_t<T>> && !std::is_array_v<std::remove_reference_t<T>>
@@ -148,13 +156,15 @@ public:
                              details::ExpectedConstructor> = details::ExpectedConstructor::EXPLICIT_ERROR>
   // The constraint excludes this specialization from the forwarding overload.
   // NOLINTNEXTLINE(bugprone-forwarding-reference-overload)
-  constexpr explicit Unexpected(OtherErrorT&& error) noexcept : error_(std::forward<OtherErrorT>(error))
+  constexpr explicit Unexpected(OtherErrorT&& error) noexcept
+      : error_(details::expected_slot_argument<ErrorT>(std::forward<OtherErrorT>(error)))
   {
   }
 
   template <typename... ArgsT, std::enable_if_t<details::CAN_BUILD_EXPECTED_SLOT<ErrorT, ArgsT...>,
                                                 details::ExpectedConstructor> = details::ExpectedConstructor::IN_PLACE>
-  constexpr explicit Unexpected(InPlaceTag /*tag*/, ArgsT&&... args) noexcept : error_(std::forward<ArgsT>(args)...)
+  constexpr explicit Unexpected(InPlaceTag /*tag*/, ArgsT&&... args) noexcept
+      : error_(details::expected_slot_argument<ErrorT>(std::forward<ArgsT>(args))...)
   {
   }
 
@@ -223,6 +233,7 @@ class Expected
   using ErrorSlot = details::ExpectedSlot<ErrorT>;
   using Storage = details::ExpectedStorage<ValueSlot, ErrorSlot>;
   using Constructor = details::ExpectedConstructor;
+  using Operation = details::MonadicOperation;
   using SlotKind = details::ExpectedSlotKind;
   template <typename SelfT>
   using ValueArgument = details::ExpectedAccess<T, SelfT>;
@@ -238,6 +249,8 @@ class Expected
   static_assert(std::is_nothrow_destructible_v<ValueSlot> && std::is_nothrow_destructible_v<ErrorSlot>,
                 "Expected requires nonthrowing destructors for owned payloads");
 
+  // Specializations read each other's active payloads for conversions and
+  // construct monadic results directly in the destination slot.
   template <typename, typename>
   friend class Expected;
 
@@ -342,7 +355,7 @@ class Expected
   {
     if (!rhs.has_value())
     {
-      return Storage(UNEXPECTED, std::forward<SourceT>(rhs).raw_error());
+      return Storage(UNEXPECTED, details::expected_slot_argument<ErrorT>(std::forward<SourceT>(rhs).raw_error()));
     }
     if constexpr (std::is_void_v<T>)
     {
@@ -350,29 +363,23 @@ class Expected
     }
     else
     {
-      return Storage(IN_PLACE, std::forward<SourceT>(rhs).raw_value());
+      return Storage(IN_PLACE, details::expected_slot_argument<T>(std::forward<SourceT>(rhs).raw_value()));
     }
   }
 
-  constexpr ValueArgument<Expected&> raw_value() & noexcept { return details::expected_access<T>(storage_.data.value); }
-  constexpr ConstValue raw_value() const& noexcept { return details::expected_access<T>(storage_.data.value); }
-  constexpr MovedValue raw_value() && noexcept { return details::expected_access<T>(std::move(storage_.data.value)); }
+  constexpr ValueArgument<Expected&> raw_value() & noexcept { return details::expected_access<T>(storage_.value); }
+  constexpr ConstValue raw_value() const& noexcept { return details::expected_access<T>(storage_.value); }
+  constexpr MovedValue raw_value() && noexcept { return details::expected_access<T>(std::move(storage_.value)); }
   constexpr ValueArgument<const Expected&&> raw_value() const&& noexcept
   {
-    return details::expected_access<T>(std::move(storage_.data.value));
+    return details::expected_access<T>(std::move(storage_.value));
   }
-  constexpr ErrorArgument<Expected&> raw_error() & noexcept
-  {
-    return details::expected_access<ErrorT>(storage_.data.error);
-  }
-  constexpr ConstError raw_error() const& noexcept { return details::expected_access<ErrorT>(storage_.data.error); }
-  constexpr MovedError raw_error() && noexcept
-  {
-    return details::expected_access<ErrorT>(std::move(storage_.data.error));
-  }
+  constexpr ErrorArgument<Expected&> raw_error() & noexcept { return details::expected_access<ErrorT>(storage_.error); }
+  constexpr ConstError raw_error() const& noexcept { return details::expected_access<ErrorT>(storage_.error); }
+  constexpr MovedError raw_error() && noexcept { return details::expected_access<ErrorT>(std::move(storage_.error)); }
   constexpr ErrorArgument<const Expected&&> raw_error() const&& noexcept
   {
-    return details::expected_access<ErrorT>(std::move(storage_.data.error));
+    return details::expected_access<ErrorT>(std::move(storage_.error));
   }
 
   template <typename TagT, typename F>
@@ -398,13 +405,14 @@ public:
   template <typename U = std::remove_cv_t<T>, std::enable_if_t<can_build_value<U>() && std::is_convertible_v<U, T>,
                                                                Constructor> = Constructor::IMPLICIT_VALUE>
   // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor, google-explicit-constructor)
-  constexpr Expected(U&& val) noexcept : storage_{IN_PLACE, std::forward<U>(val)}
+  constexpr Expected(U&& val) noexcept : storage_{IN_PLACE, details::expected_slot_argument<T>(std::forward<U>(val))}
   {
   }
 
   template <typename U = std::remove_cv_t<T>, std::enable_if_t<can_build_value<U>() && !std::is_convertible_v<U, T>,
                                                                Constructor> = Constructor::EXPLICIT_VALUE>
-  constexpr explicit Expected(U&& val) noexcept : storage_{IN_PLACE, std::forward<U>(val)}
+  constexpr explicit Expected(U&& val) noexcept
+      : storage_{IN_PLACE, details::expected_slot_argument<T>(std::forward<U>(val))}
   {
   }
 
@@ -427,14 +435,22 @@ public:
                                                Constructor> = Constructor::IMPLICIT_ERROR>
   // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor, google-explicit-constructor)
   constexpr Expected(SourceT&& rhs) noexcept
-      : storage_{UNEXPECTED, static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error()}
+      : storage_{
+            UNEXPECTED,
+            details::expected_slot_argument<ErrorT>(
+                static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error()),
+        }
   {
   }
 
   template <typename SourceT, std::enable_if_t<can_convert_unexpected<SourceT>() && !implicit_unexpected<SourceT>(),
                                                Constructor> = Constructor::EXPLICIT_ERROR>
   constexpr explicit Expected(SourceT&& rhs) noexcept
-      : storage_{UNEXPECTED, static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error()}
+      : storage_{
+            UNEXPECTED,
+            details::expected_slot_argument<ErrorT>(
+                static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error()),
+        }
   {
   }
   // NOLINTEND(bugprone-forwarding-reference-overload)
@@ -450,32 +466,37 @@ public:
   template <typename... ArgsT,
             std::enable_if_t<details::CAN_BUILD_EXPECTED_SLOT<ErrorT, ArgsT...>, Constructor> = Constructor::ERROR>
   constexpr explicit Expected(UnexpectedTag /*tag*/, ArgsT&&... args) noexcept
-      : storage_{UNEXPECTED, std::forward<ArgsT>(args)...}
+      : storage_{UNEXPECTED, details::expected_slot_argument<ErrorT>(std::forward<ArgsT>(args))...}
   {
   }
 
   template <typename U = std::remove_cv_t<T>,
-            std::enable_if_t<can_build_value<U>() && std::is_nothrow_assignable_v<ValueSlot&, U>, std::int32_t> = 0>
+            std::enable_if_t<can_build_value<U>()
+                                 && std::is_nothrow_assignable_v<ValueSlot&, details::ExpectedSlotArgument<T, U>>,
+                             std::int32_t> = 0>
   Expected& operator=(U&& val) noexcept
   {
-    storage_.template assign<SlotKind::VALUE>(std::forward<U>(val));
+    storage_.template assign<SlotKind::VALUE>(details::expected_slot_argument<T>(std::forward<U>(val)));
     return *this;
   }
 
-  template <
-      typename SourceT, std::enable_if_t<can_convert_unexpected<SourceT>(), std::int32_t> = 0,
-      std::enable_if_t<std::is_nothrow_assignable_v<ErrorSlot&, details::ExpectedErrorArgument<SourceWrapper<SourceT>>>,
-                       std::int32_t> = 0>
+  template <typename SourceT, std::enable_if_t<can_convert_unexpected<SourceT>(), std::int32_t> = 0,
+            std::enable_if_t<std::is_nothrow_assignable_v<
+                                 ErrorSlot&, details::ExpectedSlotArgument<
+                                                 ErrorT, details::ExpectedErrorArgument<SourceWrapper<SourceT>>>>,
+                             std::int32_t> = 0>
   Expected& operator=(SourceT&& rhs) noexcept
   {
-    storage_.template assign<SlotKind::ERROR>(static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error());
+    storage_.template assign<SlotKind::ERROR>(details::expected_slot_argument<ErrorT>(
+        static_cast<SourceWrapper<SourceT>>(std::forward<SourceT>(rhs)).error()));
     return *this;
   }
 
   template <typename... ArgsT, std::enable_if_t<details::CAN_BUILD_EXPECTED_SLOT<T, ArgsT...>, std::int32_t> = 0>
   ValueArgument<Expected&> emplace(ArgsT&&... args) noexcept
   {
-    return details::expected_access<T>(storage_.template replace<SlotKind::VALUE>(std::forward<ArgsT>(args)...));
+    return details::expected_access<T>(
+        storage_.template replace<SlotKind::VALUE>(details::expected_slot_argument<T>(std::forward<ArgsT>(args))...));
   }
 
   template <typename ValueSlotT = ValueSlot, typename OtherErrorT = ErrorSlot,
@@ -594,21 +615,29 @@ public:
   }
 
 private:
-  template <bool ON_VALUE, typename SelfT, typename F>
+  template <Operation OPERATION>
+  constexpr static bool INVOKES_VALUE = OPERATION == Operation::AND_THEN || OPERATION == Operation::TRANSFORM;
+
+  template <Operation OPERATION>
+  constexpr static bool TRANSFORMS = OPERATION == Operation::TRANSFORM || OPERATION == Operation::TRANSFORM_ERROR;
+
+  template <Operation OPERATION, typename SelfT, typename F>
   using InvokeResult = std::conditional_t<
-      ON_VALUE && std::is_void_v<T>, std::invoke_result<F>,
-      std::invoke_result<F, std::conditional_t<ON_VALUE, ValueArgument<SelfT>, ErrorArgument<SelfT>>>>;
+      INVOKES_VALUE<OPERATION> && std::is_void_v<T>, std::invoke_result<F>,
+      std::invoke_result<F, std::conditional_t<INVOKES_VALUE<OPERATION>, ValueArgument<SelfT>, ErrorArgument<SelfT>>>>;
 
-  template <bool ON_VALUE, bool TRANSFORM, typename SelfT, typename F,
-            typename ResultT = typename InvokeResult<ON_VALUE, SelfT, F>::type>
-  using MonadicResult = std::conditional_t<
-      TRANSFORM,
-      std::conditional_t<ON_VALUE, Expected<std::remove_cv_t<ResultT>, ErrorT>, Expected<T, std::remove_cv_t<ResultT>>>,
-      details::ExpectedUnqualified<ResultT>>;
+  template <Operation OPERATION, typename SelfT, typename F,
+            typename ResultT = typename InvokeResult<OPERATION, SelfT, F>::type>
+  using MonadicResult =
+      std::conditional_t<TRANSFORMS<OPERATION>,
+                         std::conditional_t<INVOKES_VALUE<OPERATION>, Expected<std::remove_cv_t<ResultT>, ErrorT>,
+                                            Expected<T, std::remove_cv_t<ResultT>>>,
+                         details::ExpectedUnqualified<ResultT>>;
 
-  template <bool ON_VALUE, bool TRANSFORM, typename SelfT, typename F>
+  template <Operation OPERATION, typename SelfT, typename F>
   constexpr static bool can_invoke() noexcept
   {
+    constexpr bool ON_VALUE = INVOKES_VALUE<OPERATION>;
     using Arg = std::conditional_t<ON_VALUE, ValueArgument<SelfT>, ErrorArgument<SelfT>>;
     constexpr bool IS_CALLABLE =
         ON_VALUE && std::is_void_v<T> ? std::is_nothrow_invocable_v<F> : std::is_nothrow_invocable_v<F, Arg>;
@@ -618,7 +647,7 @@ private:
     }
     else
     {
-      using Result = typename InvokeResult<ON_VALUE, SelfT, F>::type;
+      using Result = typename InvokeResult<OPERATION, SelfT, F>::type;
       constexpr bool CAN_PROPAGATE =
           ON_VALUE ? details::CAN_BUILD_EXPECTED_SLOT<ErrorT, ErrorArgument<SelfT>>
                    : (std::is_void_v<T> || details::CAN_BUILD_EXPECTED_SLOT<T, ValueArgument<SelfT>>);
@@ -626,7 +655,7 @@ private:
       {
         return false;
       }
-      else if constexpr (TRANSFORM)
+      else if constexpr (TRANSFORMS<OPERATION>)
       {
         using Payload = std::remove_cv_t<Result>;
         if constexpr (ON_VALUE ? details::IS_EXPECTED_VALUE<Payload> : details::IS_EXPECTED_ERROR<Payload>)
@@ -650,10 +679,10 @@ private:
     }
   }
 
-  template <bool ON_VALUE, typename SelfT, typename F>
-  constexpr static typename InvokeResult<ON_VALUE, SelfT, F>::type invoke_payload(SelfT&& self, F&& f) noexcept
+  template <Operation OPERATION, typename SelfT, typename F>
+  constexpr static typename InvokeResult<OPERATION, SelfT, F>::type invoke_payload(SelfT&& self, F&& f) noexcept
   {
-    if constexpr (!ON_VALUE)
+    if constexpr (!INVOKES_VALUE<OPERATION>)
     {
       return std::invoke(std::forward<F>(f), std::forward<SelfT>(self).raw_error());
     }
@@ -667,10 +696,10 @@ private:
     }
   }
 
-  template <typename ResultT, bool ON_VALUE, typename SelfT>
+  template <typename ResultT, Operation OPERATION, typename SelfT>
   constexpr static ResultT propagate(SelfT&& self) noexcept
   {
-    if constexpr (ON_VALUE)
+    if constexpr (INVOKES_VALUE<OPERATION>)
     {
       return ResultT{UNEXPECTED, std::forward<SelfT>(self).raw_error()};
     }
@@ -683,7 +712,7 @@ private:
       return ResultT{
           IN_PLACE,
           details::ExpectedInvoke::CALL,
-          [&self]() noexcept -> T { return std::forward<SelfT>(self).raw_value(); },
+          [&self]() noexcept -> ValueSlot { return std::addressof(std::forward<SelfT>(self).raw_value()); },
       };
     }
     else
@@ -692,42 +721,45 @@ private:
     }
   }
 
-  template <bool ON_VALUE, bool TRANSFORM, typename SelfT, typename F>
-  constexpr static MonadicResult<ON_VALUE, TRANSFORM, SelfT, F> monadic(SelfT&& self, F&& f) noexcept
+  template <Operation OPERATION, typename SelfT, typename F>
+  constexpr static MonadicResult<OPERATION, SelfT, F> monadic(SelfT&& self, F&& f) noexcept
   {
-    using Result = typename InvokeResult<ON_VALUE, SelfT, F>::type;
-    using Wrapper = MonadicResult<ON_VALUE, TRANSFORM, SelfT, F>;
-    if constexpr (!TRANSFORM)
+    using Result = typename InvokeResult<OPERATION, SelfT, F>::type;
+    using Wrapper = MonadicResult<OPERATION, SelfT, F>;
+    if (self.has_value() != INVOKES_VALUE<OPERATION>)
     {
-      if (self.has_value() == ON_VALUE)
-      {
-        return Wrapper(invoke_payload<ON_VALUE>(std::forward<SelfT>(self), std::forward<F>(f)));
-      }
-      return propagate<Wrapper, ON_VALUE>(std::forward<SelfT>(self));
+      return propagate<Wrapper, OPERATION>(std::forward<SelfT>(self));
+    }
+
+    if constexpr (!TRANSFORMS<OPERATION>)
+    {
+      return Wrapper(invoke_payload<OPERATION>(std::forward<SelfT>(self), std::forward<F>(f)));
+    }
+    else if constexpr (std::is_void_v<Result>)
+    {
+      invoke_payload<OPERATION>(std::forward<SelfT>(self), std::forward<F>(f));
+      return Wrapper{};
     }
     else
     {
-      if (self.has_value() != ON_VALUE)
+      auto invoke = [&self, &f]() noexcept -> details::ExpectedSlot<std::remove_cv_t<Result>>
       {
-        return propagate<Wrapper, ON_VALUE>(std::forward<SelfT>(self));
-      }
-      if constexpr (std::is_void_v<Result>)
-      {
-        invoke_payload<ON_VALUE>(std::forward<SelfT>(self), std::forward<F>(f));
-        return Wrapper{};
-      }
-      else
-      {
-        auto invoke = [&self, &f]() noexcept -> Result
-        { return invoke_payload<ON_VALUE>(std::forward<SelfT>(self), std::forward<F>(f)); };
-        if constexpr (ON_VALUE)
+        if constexpr (std::is_lvalue_reference_v<Result>)
         {
-          return Wrapper{IN_PLACE, details::ExpectedInvoke::CALL, invoke};
+          return std::addressof(invoke_payload<OPERATION>(std::forward<SelfT>(self), std::forward<F>(f)));
         }
         else
         {
-          return Wrapper{UNEXPECTED, details::ExpectedInvoke::CALL, invoke};
+          return invoke_payload<OPERATION>(std::forward<SelfT>(self), std::forward<F>(f));
         }
+      };
+      if constexpr (INVOKES_VALUE<OPERATION>)
+      {
+        return Wrapper{IN_PLACE, details::ExpectedInvoke::CALL, invoke};
+      }
+      else
+      {
+        return Wrapper{UNEXPECTED, details::ExpectedInvoke::CALL, invoke};
       }
     }
   }
@@ -735,32 +767,32 @@ private:
 public:
   // C++17 needs separate overloads to forward the wrapper's four cv/ref qualifiers.
   // NOLINTBEGIN(cppcoreguidelines-macro-usage)
-#define RTW_EXPECTED_MONADIC(name, on_value, transform)                                                                \
-  template <typename F, std::enable_if_t<can_invoke<on_value, transform, Expected&, F>(), std::int32_t> = 0>           \
-  constexpr MonadicResult<on_value, transform, Expected&, F> name(F&& f) & noexcept                                    \
+#define RTW_EXPECTED_MONADIC(name, operation)                                                                          \
+  template <typename F, std::enable_if_t<can_invoke<operation, Expected&, F>(), std::int32_t> = 0>                     \
+  constexpr MonadicResult<operation, Expected&, F> name(F&& f) & noexcept                                              \
   {                                                                                                                    \
-    return monadic<on_value, transform>(*this, std::forward<F>(f));                                                    \
+    return monadic<operation>(*this, std::forward<F>(f));                                                              \
   }                                                                                                                    \
-  template <typename F, std::enable_if_t<can_invoke<on_value, transform, const Expected&, F>(), std::int32_t> = 0>     \
-  constexpr MonadicResult<on_value, transform, const Expected&, F> name(F&& f) const& noexcept                         \
+  template <typename F, std::enable_if_t<can_invoke<operation, const Expected&, F>(), std::int32_t> = 0>               \
+  constexpr MonadicResult<operation, const Expected&, F> name(F&& f) const& noexcept                                   \
   {                                                                                                                    \
-    return monadic<on_value, transform>(*this, std::forward<F>(f));                                                    \
+    return monadic<operation>(*this, std::forward<F>(f));                                                              \
   }                                                                                                                    \
-  template <typename F, std::enable_if_t<can_invoke<on_value, transform, Expected&&, F>(), std::int32_t> = 0>          \
-  constexpr MonadicResult<on_value, transform, Expected&&, F> name(F&& f) && noexcept                                  \
+  template <typename F, std::enable_if_t<can_invoke<operation, Expected&&, F>(), std::int32_t> = 0>                    \
+  constexpr MonadicResult<operation, Expected&&, F> name(F&& f) && noexcept                                            \
   {                                                                                                                    \
-    return monadic<on_value, transform>(std::move(*this), std::forward<F>(f));                                         \
+    return monadic<operation>(std::move(*this), std::forward<F>(f));                                                   \
   }                                                                                                                    \
-  template <typename F, std::enable_if_t<can_invoke<on_value, transform, const Expected&&, F>(), std::int32_t> = 0>    \
-  constexpr MonadicResult<on_value, transform, const Expected&&, F> name(F&& f) const&& noexcept                       \
+  template <typename F, std::enable_if_t<can_invoke<operation, const Expected&&, F>(), std::int32_t> = 0>              \
+  constexpr MonadicResult<operation, const Expected&&, F> name(F&& f) const&& noexcept                                 \
   {                                                                                                                    \
-    return monadic<on_value, transform>(std::move(*this), std::forward<F>(f));                                         \
+    return monadic<operation>(std::move(*this), std::forward<F>(f));                                                   \
   }
 
-  RTW_EXPECTED_MONADIC(and_then, true, false)
-  RTW_EXPECTED_MONADIC(or_else, false, false)
-  RTW_EXPECTED_MONADIC(transform, true, true)
-  RTW_EXPECTED_MONADIC(transform_error, false, true)
+  RTW_EXPECTED_MONADIC(and_then, Operation::AND_THEN)
+  RTW_EXPECTED_MONADIC(or_else, Operation::OR_ELSE)
+  RTW_EXPECTED_MONADIC(transform, Operation::TRANSFORM)
+  RTW_EXPECTED_MONADIC(transform_error, Operation::TRANSFORM_ERROR)
 #undef RTW_EXPECTED_MONADIC
   // NOLINTEND(cppcoreguidelines-macro-usage)
 

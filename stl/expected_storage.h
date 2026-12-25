@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <functional>
 #include <initializer_list>
 #include <memory>
 #include <new>
@@ -53,9 +52,8 @@ struct ExpectedCopyUnavailable;
 struct ExpectedMoveUnavailable;
 
 template <typename T>
-using ExpectedSlot = std::conditional_t<
-    std::is_void_v<T>, ExpectedVoid,
-    std::conditional_t<std::is_lvalue_reference_v<T>, std::reference_wrapper<std::remove_reference_t<T>>, T>>;
+using ExpectedSlot = std::conditional_t<std::is_void_v<T>, ExpectedVoid,
+                                        std::conditional_t<std::is_lvalue_reference_v<T>, std::add_pointer_t<T>, T>>;
 
 template <typename>
 constexpr inline bool IS_INITIALIZER_LIST = false;
@@ -68,11 +66,28 @@ constexpr inline bool IS_TEMPORARY_INITIALIZER_LIST =
 
 template <typename T, typename... ArgsT>
 constexpr inline bool CAN_BUILD_EXPECTED_SLOT =
-    (!IS_TEMPORARY_INITIALIZER_LIST<ArgsT> && ...) && std::is_nothrow_constructible_v<ExpectedSlot<T>, ArgsT...>;
+    !std::is_reference_v<T> && (!IS_TEMPORARY_INITIALIZER_LIST<ArgsT> && ...)
+    && std::is_nothrow_constructible_v<ExpectedSlot<T>, ArgsT...>;
 
 template <typename T, typename U>
 constexpr inline bool CAN_BUILD_EXPECTED_SLOT<T&, U> =
     std::is_lvalue_reference_v<U> && std::is_convertible_v<std::add_pointer_t<std::remove_reference_t<U>>, T*>;
+
+template <typename T, typename U>
+using ExpectedSlotArgument = std::conditional_t<std::is_lvalue_reference_v<T>, ExpectedSlot<T>, U&&>;
+
+template <typename T, typename U>
+constexpr ExpectedSlotArgument<T, U> expected_slot_argument(U&& payload) noexcept
+{
+  if constexpr (std::is_lvalue_reference_v<T>)
+  {
+    return std::addressof(payload);
+  }
+  else
+  {
+    return std::forward<U>(payload);
+  }
+}
 
 // Borrowed payloads keep their lvalue type even when the wrapper is const or moved.
 template <typename T, typename QualifierT>
@@ -90,7 +105,7 @@ constexpr ExpectedAccess<T, SlotT&&> expected_access(SlotT&& slot) noexcept
 {
   if constexpr (std::is_lvalue_reference_v<T>)
   {
-    return slot.get();
+    return *slot;
   }
   else if constexpr (!std::is_void_v<T>)
   {
@@ -98,113 +113,104 @@ constexpr ExpectedAccess<T, SlotT&&> expected_access(SlotT&& slot) noexcept
   }
 }
 
-template <typename ValueT, typename ErrorT, bool TRIVIAL>
-union ExpectedUnion
+// The union can use a trivial destructor only when both of its slots can.
+template <typename ValueT, typename ErrorT,
+          bool TRIVIAL = std::is_trivially_destructible_v<ValueT> && std::is_trivially_destructible_v<ErrorT>>
+struct ExpectedLifetime
 {
-  std::uint8_t empty;
-  ValueT value;
-  ErrorT error;
+  constexpr ExpectedLifetime() noexcept : empty{} {}
 
-  constexpr ExpectedUnion() noexcept : empty{} {}
   template <typename... ArgsT>
-  constexpr explicit ExpectedUnion(InPlaceTag /*tag*/, ArgsT&&... args) noexcept : value(std::forward<ArgsT>(args)...)
+  constexpr explicit ExpectedLifetime(InPlaceTag /*tag*/, ArgsT&&... args) noexcept
+      : value(std::forward<ArgsT>(args)...), has_value{true}
   {
   }
+
   template <typename... ArgsT>
-  constexpr explicit ExpectedUnion(UnexpectedTag /*tag*/, ArgsT&&... args) noexcept
+  constexpr explicit ExpectedLifetime(UnexpectedTag /*tag*/, ArgsT&&... args) noexcept
       : error(std::forward<ArgsT>(args)...)
   {
   }
+
   template <typename F>
-  constexpr ExpectedUnion(InPlaceTag /*tag*/, ExpectedInvoke /*invoke*/, F&& f) noexcept : value(std::forward<F>(f)())
+  constexpr ExpectedLifetime(InPlaceTag /*tag*/, ExpectedInvoke /*invoke*/, F&& f) noexcept
+      : value(std::forward<F>(f)()), has_value{true}
   {
   }
+
   template <typename F>
-  constexpr ExpectedUnion(UnexpectedTag /*tag*/, ExpectedInvoke /*invoke*/, F&& f) noexcept
+  constexpr ExpectedLifetime(UnexpectedTag /*tag*/, ExpectedInvoke /*invoke*/, F&& f) noexcept
       : error(std::forward<F>(f)())
   {
   }
-};
 
-template <typename ValueT, typename ErrorT>
-union ExpectedUnion<ValueT, ErrorT, false>
-{
-  std::uint8_t empty;
-  ValueT value;
-  ErrorT error;
+  void destroy_active() noexcept {}
 
-  constexpr ExpectedUnion() noexcept : empty{} {}
-  template <typename... ArgsT>
-  constexpr explicit ExpectedUnion(InPlaceTag /*tag*/, ArgsT&&... args) noexcept : value(std::forward<ArgsT>(args)...)
+  union
   {
-  }
-  template <typename... ArgsT>
-  constexpr explicit ExpectedUnion(UnexpectedTag /*tag*/, ArgsT&&... args) noexcept
-      : error(std::forward<ArgsT>(args)...)
-  {
-  }
-  template <typename F>
-  constexpr ExpectedUnion(InPlaceTag /*tag*/, ExpectedInvoke /*invoke*/, F&& f) noexcept : value(std::forward<F>(f)())
-  {
-  }
-  template <typename F>
-  constexpr ExpectedUnion(UnexpectedTag /*tag*/, ExpectedInvoke /*invoke*/, F&& f) noexcept
-      : error(std::forward<F>(f)())
-  {
-  }
-  ExpectedUnion(const ExpectedUnion&) = delete;
-  ExpectedUnion(ExpectedUnion&&) = delete;
-  ExpectedUnion& operator=(const ExpectedUnion&) = delete;
-  ExpectedUnion& operator=(ExpectedUnion&&) = delete;
-  ~ExpectedUnion() noexcept {} // ExpectedLifetime destroys the active member.
-};
-
-template <typename ValueT, typename ErrorT, bool TRIVIAL>
-struct ExpectedData
-{
-  constexpr ExpectedData() noexcept = default;
-
-  template <typename TagT, typename... ArgsT>
-  constexpr explicit ExpectedData(TagT tag, ArgsT&&... args) noexcept
-      : data(tag, std::forward<ArgsT>(args)...), has_value{std::is_same_v<TagT, InPlaceTag>}
-  {
-  }
-
-  void destroy_active() noexcept
-  {
-    if (has_value)
-    {
-      data.value.~ValueT();
-    }
-    else
-    {
-      data.error.~ErrorT();
-    }
-  }
-
-  ExpectedUnion<ValueT, ErrorT, TRIVIAL> data{};
+    std::uint8_t empty;
+    ValueT value;
+    ErrorT error;
+  };
   bool has_value{false};
 };
 
-// Keep the trivial lifetime path default-destructible. The nontrivial path must destroy only the active member.
-template <typename ValueT, typename ErrorT,
-          bool TRIVIAL = std::is_trivially_destructible_v<ValueT> && std::is_trivially_destructible_v<ErrorT>>
-struct ExpectedLifetime : ExpectedData<ValueT, ErrorT, TRIVIAL>
-{
-  using ExpectedData<ValueT, ErrorT, TRIVIAL>::ExpectedData;
-};
-
 template <typename ValueT, typename ErrorT>
-struct ExpectedLifetime<ValueT, ErrorT, false> : ExpectedData<ValueT, ErrorT, false>
+struct ExpectedLifetime<ValueT, ErrorT, false>
 {
-  using ExpectedData<ValueT, ErrorT, false>::ExpectedData;
+  constexpr ExpectedLifetime() noexcept : empty{} {}
 
-  constexpr ExpectedLifetime() noexcept = default;
+  template <typename... ArgsT>
+  constexpr explicit ExpectedLifetime(InPlaceTag /*tag*/, ArgsT&&... args) noexcept
+      : value(std::forward<ArgsT>(args)...), has_value{true}
+  {
+  }
+
+  template <typename... ArgsT>
+  constexpr explicit ExpectedLifetime(UnexpectedTag /*tag*/, ArgsT&&... args) noexcept
+      : error(std::forward<ArgsT>(args)...)
+  {
+  }
+
+  template <typename F>
+  constexpr ExpectedLifetime(InPlaceTag /*tag*/, ExpectedInvoke /*invoke*/, F&& f) noexcept
+      : value(std::forward<F>(f)()), has_value{true}
+  {
+  }
+
+  template <typename F>
+  constexpr ExpectedLifetime(UnexpectedTag /*tag*/, ExpectedInvoke /*invoke*/, F&& f) noexcept
+      : error(std::forward<F>(f)())
+  {
+  }
+
   ExpectedLifetime(const ExpectedLifetime&) = delete;
   ExpectedLifetime(ExpectedLifetime&&) = delete;
   ExpectedLifetime& operator=(const ExpectedLifetime&) = delete;
   ExpectedLifetime& operator=(ExpectedLifetime&&) = delete;
   ~ExpectedLifetime() noexcept { this->destroy_active(); }
+
+  void destroy_active() noexcept
+  {
+    if (has_value)
+    {
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access): The discriminator identifies the live member.
+      value.~ValueT();
+    }
+    else
+    {
+      // NOLINTNEXTLINE(cppcoreguidelines-pro-type-union-access)
+      error.~ErrorT();
+    }
+  }
+
+  union
+  {
+    std::uint8_t empty;
+    ValueT value;
+    ErrorT error;
+  };
+  bool has_value{false};
 };
 
 // The conditional aliases declare the copy/move overloads only when the payload permits them.
@@ -264,13 +270,13 @@ struct ExpectedStorage : ExpectedLifetime<ValueT, ErrorT>
     {
       if (this->has_value)
       {
-        this->data.value = std::forward<U>(incoming);
+        this->value = std::forward<U>(incoming);
         return;
       }
     }
     else if (!this->has_value)
     {
-      this->data.error = std::forward<U>(incoming);
+      this->error = std::forward<U>(incoming);
       return;
     }
     replace<SLOT>(std::forward<U>(incoming));
@@ -281,16 +287,16 @@ struct ExpectedStorage : ExpectedLifetime<ValueT, ErrorT>
     using std::swap;
     if (this->has_value && rhs.has_value)
     {
-      swap(this->data.value, rhs.data.value);
+      swap(this->value, rhs.value);
     }
     else if (!this->has_value && !rhs.has_value)
     {
-      swap(this->data.error, rhs.data.error);
+      swap(this->error, rhs.error);
     }
     else if (this->has_value)
     {
-      ErrorT saved(std::move(rhs.data.error));
-      rhs.template replace<ExpectedSlotKind::VALUE>(std::move(this->data.value));
+      ErrorT saved(std::move(rhs.error));
+      rhs.template replace<ExpectedSlotKind::VALUE>(std::move(this->value));
       replace<ExpectedSlotKind::ERROR>(std::move(saved));
     }
     else
@@ -305,11 +311,11 @@ private:
   {
     if constexpr (SLOT == ExpectedSlotKind::VALUE)
     {
-      return std::addressof(this->data.value);
+      return std::addressof(this->value);
     }
     else
     {
-      return std::addressof(this->data.error);
+      return std::addressof(this->error);
     }
   }
 
@@ -330,11 +336,11 @@ private:
   {
     if (rhs.has_value)
     {
-      construct<ExpectedSlotKind::VALUE>(std::forward<U>(rhs).data.value);
+      construct<ExpectedSlotKind::VALUE>(std::forward<U>(rhs).value);
     }
     else
     {
-      construct<ExpectedSlotKind::ERROR>(std::forward<U>(rhs).data.error);
+      construct<ExpectedSlotKind::ERROR>(std::forward<U>(rhs).error);
     }
   }
 
@@ -345,11 +351,11 @@ private:
     {
       if (rhs.has_value)
       {
-        assign<ExpectedSlotKind::VALUE>(std::forward<U>(rhs).data.value);
+        assign<ExpectedSlotKind::VALUE>(std::forward<U>(rhs).value);
       }
       else
       {
-        assign<ExpectedSlotKind::ERROR>(std::forward<U>(rhs).data.error);
+        assign<ExpectedSlotKind::ERROR>(std::forward<U>(rhs).error);
       }
     }
   }

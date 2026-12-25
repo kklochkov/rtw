@@ -108,6 +108,9 @@ static_assert(!CAN_EMPLACE_BRACED_LIST<Expected<const IntList&, int>>);
 
 static_assert(Expected<int, int>{}.has_value());
 static_assert(!Expected<bool, long>{Expected<int, int>{UNEXPECTED, 1}}.has_value());
+constexpr int CONSTANT_REFERENT = 7;
+static_assert(Expected<const int&, int>{CONSTANT_REFERENT}.has_value());
+static_assert(&Unexpected<const int&>{CONSTANT_REFERENT}.error() == &CONSTANT_REFERENT);
 static_assert(!std::is_default_constructible_v<InPlaceTag>);
 static_assert(!std::is_default_constructible_v<UnexpectedTag>);
 static_assert(!std::is_convertible_v<InPlaceTag::Tag, InPlaceTag>);
@@ -116,6 +119,10 @@ static_assert(std::is_same_v<decltype(std::declval<const Expected<int, int>&&>()
 static_assert(std::is_same_v<decltype(std::declval<const Expected<int&, int&>&&>().error()), int&>);
 static_assert(std::is_same_v<decltype(std::declval<Expected<void, int>&>().emplace()), void>);
 static_assert(std::is_trivially_destructible_v<Expected<int, int>>);
+static_assert(std::is_trivially_destructible_v<Expected<Tracked&, Tracked&>>);
+static_assert(!std::is_trivially_destructible_v<Expected<int, Tracked>>);
+static_assert(std::is_same_v<details::ExpectedSlot<const int&>, const int*>);
+static_assert(!std::is_constructible_v<Unexpected<int&>, InPlaceTag>);
 static_assert(!std::is_copy_constructible_v<Expected<std::unique_ptr<int>, int>>);
 static_assert(std::is_move_constructible_v<Expected<std::unique_ptr<int>, int>>);
 static_assert(!std::is_copy_constructible_v<Expected<ThrowingCopy, int>>);
@@ -277,6 +284,9 @@ TEST(ExpectedTest, monadic_operations_preserve_reference_categories_and_skip_ina
   EXPECT_EQ(recovered.value(), 10);
   auto changed = std::move(failure).transform_error([](int& input) noexcept { return static_cast<long>(input); });
   EXPECT_EQ(changed.error(), 9L);
+  auto borrowed_error = std::move(failure).transform_error([](int& input) noexcept -> const int& { return input; });
+  static_assert(std::is_same_v<decltype(borrowed_error), Expected<int, const int&>>);
+  EXPECT_EQ(&borrowed_error.error(), &error);
   EXPECT_TRUE(success.transform([](int&) noexcept {}).has_value());
 }
 
