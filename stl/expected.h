@@ -102,8 +102,10 @@ template <typename T, typename U>
 constexpr inline bool CAN_RETURN_EXPECTED =
     std::is_same_v<T, std::remove_cv_t<U>> || std::is_nothrow_constructible_v<T, U>;
 
-template <typename T, typename U>
-constexpr inline bool CAN_FALL_BACK = std::is_convertible_v<U, T> && CAN_BUILD_DATA_SLOT<T, U>;
+template <typename T, typename FallbackT, typename PayloadT>
+constexpr inline bool CAN_FALL_BACK =
+    std::is_convertible_v<FallbackT, T> && CAN_BUILD_DATA_SLOT<T, FallbackT>
+    && std::is_nothrow_constructible_v<T, PayloadT>;
 } // namespace details::expected
 
 /// Carries an owned or borrowed error for construction or assignment of an Expected.
@@ -209,9 +211,13 @@ template <typename ErrorT>
 Unexpected(ErrorT) -> Unexpected<ErrorT>;
 
 /// Inline value-or-error result for C++17, with no exceptions. Operations participate only when
-/// the payload operations and callbacks they need cannot throw. Invalid access violates an RTW_PRE
-/// contract; value_unsafe() and error_unsafe() make that contract debug-only (omitted with NDEBUG).
-/// Contract-checked access is runtime-only in C++17.
+/// the payload operations and callbacks they need cannot throw. Always check has_value() before
+/// accessing a result whose active state is unknown: value() requires a value, and error() requires
+/// an error. A non-terminating contract check does not make access to an inactive payload valid.
+/// value_unsafe() and error_unsafe() check the same preconditions only in debug builds.
+/// Access to the active value or error can be constant-evaluated in C++17.
+/// The callback path of and_then, or_else, transform, and transform_error requires C++20
+/// for constant evaluation because it uses std::invoke.
 ///
 /// Lvalue reference payloads borrow existing objects. They accept direct, pointer-compatible
 /// lvalue bindings; assignment and swap rebind, and constness belongs to the wrapper. The caller
@@ -368,6 +374,8 @@ class Expected
     }
   }
 
+  // Callers must establish which union member is active before accessing it.
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
   constexpr ValueArgument<Expected&> raw_value() & noexcept
   {
     return details::expected::data_access<T>(storage_.value);
@@ -391,6 +399,7 @@ class Expected
   {
     return details::expected::data_access<ErrorT>(std::move(storage_.error));
   }
+  // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
   template <typename TagT, typename F>
   constexpr Expected(TagT tag, details::expected::InvokeTag invoke_tag, F&& f) noexcept
@@ -504,6 +513,7 @@ public:
     return *this;
   }
 
+  /// Arguments must remain valid after the active payload is destroyed.
   template <typename... ArgsT, std::enable_if_t<details::expected::CAN_BUILD_DATA_SLOT<T, ArgsT...>, std::int32_t> = 0>
   ValueArgument<Expected&> emplace(ArgsT&&... args) noexcept
   {
@@ -587,8 +597,8 @@ public:
   // NOLINTEND(cppcoreguidelines-macro-usage, bugprone-macro-parentheses)
 
   template <typename U = ValueFallback,
-            std::enable_if_t<!std::is_void_v<ValueFallback> && details::expected::CAN_FALL_BACK<ValueFallback, U>
-                                 && std::is_nothrow_constructible_v<ValueFallback, ConstValue>,
+            std::enable_if_t<!std::is_void_v<ValueFallback>
+                                 && details::expected::CAN_FALL_BACK<ValueFallback, U, ConstValue>,
                              std::int32_t> = 0>
   constexpr ValueFallback value_or(U&& fallback) const& noexcept
   {
@@ -597,8 +607,8 @@ public:
   }
 
   template <typename U = ValueFallback,
-            std::enable_if_t<!std::is_void_v<ValueFallback> && details::expected::CAN_FALL_BACK<ValueFallback, U>
-                                 && std::is_nothrow_constructible_v<ValueFallback, MovedValue>,
+            std::enable_if_t<!std::is_void_v<ValueFallback>
+                                 && details::expected::CAN_FALL_BACK<ValueFallback, U, MovedValue>,
                              std::int32_t> = 0>
   constexpr ValueFallback value_or(U&& fallback) && noexcept
   {
@@ -607,8 +617,7 @@ public:
   }
 
   template <typename OtherErrorT = ErrorFallback,
-            std::enable_if_t<details::expected::CAN_FALL_BACK<ErrorFallback, OtherErrorT>
-                                 && std::is_nothrow_constructible_v<ErrorFallback, ConstError>,
+            std::enable_if_t<details::expected::CAN_FALL_BACK<ErrorFallback, OtherErrorT, ConstError>,
                              std::int32_t> = 0>
   constexpr ErrorFallback error_or(OtherErrorT&& fallback) const& noexcept
   {
@@ -617,8 +626,7 @@ public:
   }
 
   template <typename OtherErrorT = ErrorFallback,
-            std::enable_if_t<details::expected::CAN_FALL_BACK<ErrorFallback, OtherErrorT>
-                                 && std::is_nothrow_constructible_v<ErrorFallback, MovedError>,
+            std::enable_if_t<details::expected::CAN_FALL_BACK<ErrorFallback, OtherErrorT, MovedError>,
                              std::int32_t> = 0>
   constexpr ErrorFallback error_or(OtherErrorT&& fallback) && noexcept
   {

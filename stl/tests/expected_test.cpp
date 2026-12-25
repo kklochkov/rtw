@@ -27,6 +27,24 @@ struct Tracked
   }
 };
 
+struct ForwardDeclaredPayload;
+
+struct BorrowedResults
+{
+  Expected<ForwardDeclaredPayload&, int> value;
+  Expected<int, ForwardDeclaredPayload&> error;
+};
+
+struct ForwardDeclaredPayload
+{};
+
+static_assert([]() constexpr
+{
+  ForwardDeclaredPayload payload;
+  BorrowedResults results{payload, Unexpected<ForwardDeclaredPayload&>{payload}};
+  return &results.value.value() == &payload && &results.error.error() == &payload;
+}());
+
 struct ThrowingCopy
 {
   ThrowingCopy() noexcept = default;
@@ -87,6 +105,13 @@ template <typename Result>
 constexpr bool CAN_EMPLACE_BRACED_LIST<Result, std::void_t<decltype(std::declval<Result&>().emplace({1, 2}))>> = true;
 
 using IntList = std::initializer_list<int>;
+constexpr Expected<int, int> VALUE_RESULT{42};
+constexpr Expected<int, int> ERROR_RESULT{UNEXPECTED, 17};
+static_assert(VALUE_RESULT.value() == 42);
+static_assert(ERROR_RESULT.error() == 17);
+static_assert(Expected<int, int>{42}.value() == 42);
+static_assert(Expected<int, int>{UNEXPECTED, 17}.error() == 17);
+
 struct ListCallback
 {
   IntList operator()(int) const noexcept;
