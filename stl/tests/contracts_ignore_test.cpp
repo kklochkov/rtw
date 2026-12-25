@@ -68,3 +68,12 @@ TEST(ContractsIgnoreTest, function_throws_exception)
   EXPECT_NO_FATAL_FAILURE(RTW_PRE(function_throws_exception(10) < 100, "Value must be less than 100"));
   EXPECT_NO_FATAL_FAILURE(RTW_PRE(function_throws_exception(110) < 100, "Value must be less than 100"));
 }
+
+static_assert([]() constexpr
+{
+  int evaluations = 0;
+  RTW_PRE(++evaluations == 0);
+  RTW_ASSERT(++evaluations == 0);
+  RTW_POST(++evaluations == 0);
+  return evaluations == 0;
+}());

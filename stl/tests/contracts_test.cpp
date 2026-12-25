@@ -79,3 +79,80 @@ TEST(ContractsEnforceTest, function_throws_exception)
   EXPECT_DEATH(RTW_PRE(function_throws_exception(110) < 100, "Value must be less than 100"),
                ::testing::StartsWith("Contract violation detected:\n"));
 }
+
+namespace
+{
+
+struct NoncopyablePredicate
+{
+  constexpr NoncopyablePredicate() noexcept = default;
+  NoncopyablePredicate(const NoncopyablePredicate&) = delete;
+  constexpr explicit operator bool() const noexcept { return true; }
+  constexpr bool operator!() const noexcept { return true; }
+};
+
+static_assert([]() constexpr
+{
+  const NoncopyablePredicate predicate;
+  RTW_PRE(predicate);
+  rtw::stl::contracts::pre([&]() -> const auto& { return predicate; }, "");
+  return true;
+}());
+
+static_assert([]() constexpr
+{
+  int value = 1;
+  rtw::stl::contracts::pre([&] { return value; }, "integer predicate");
+  rtw::stl::contracts::pre([&] { return &value; }, "pointer predicate");
+  return true;
+}());
+
+static_assert([]() constexpr
+{
+  enum class Status
+  {
+    READY,
+    FAILED,
+  };
+  constexpr auto STATUS = Status::READY;
+  // RTW_PRE(STATUS) would not compile: scoped enums aren't Boolean conditions.
+  RTW_PRE(STATUS == Status::READY);
+  return true;
+}());
+
+constexpr int check_contracts(const bool valid)
+{
+  int evaluations = 0;
+  RTW_PRE(++evaluations == 1 && valid);
+  RTW_ASSERT(++evaluations == 2);
+  RTW_POST(++evaluations == 3);
+  return evaluations;
+}
+
+template <bool VALID, int = check_contracts(VALID)>
+constexpr bool can_check_contracts(int)
+{
+  return true;
+}
+
+template <bool>
+constexpr bool can_check_contracts(...)
+{
+  return false;
+}
+
+static_assert(check_contracts(true) == 3);
+static_assert(!can_check_contracts<false>(0));
+
+} // namespace
+
+TEST(ContractsEnforceTest, runtime_predicates_are_evaluated_once)
+{
+  EXPECT_EQ(check_contracts(true), 3);
+}
+
+TEST(ContractsEnforceTest, direct_predicate_uses_its_boolean_conversion)
+{
+  const NoncopyablePredicate predicate;
+  EXPECT_NO_FATAL_FAILURE(rtw::stl::contracts::pre([&]() -> const auto& { return predicate; }, ""));
+}

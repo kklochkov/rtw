@@ -12,6 +12,15 @@
 /// Comment arguments must be non-null, null-terminated C strings whose storage remains valid
 /// while used, including by violation handlers. Comments are not owned or copied.
 /// String literals satisfy these requirements; arbitrary StringView slices do not.
+/// Ordinary contract macros evaluate the comment argument even in IGNORE mode,
+/// which skips only the predicate. With NDEBUG, unsafe contract macros evaluate neither.
+///
+/// During constant evaluation, a failed OBSERVE check prevents the expression from being a
+/// constant expression, just like ENFORCE. Use a context that requires a constant expression,
+/// such as a constexpr initializer, to require compile-time checking. If constant evaluation
+/// is optional, a failed check can cause initialization to fall back to the configured runtime mode.
+/// Set RTW_CONTRACTS_IGNORE, RTW_CONTRACTS_OBSERVE, or RTW_CONTRACTS_QUICK_ENFORCE consistently
+/// across all C++ source files linked into the same program; the default is ENFORCE.
 namespace rtw::stl::contracts
 {
 
@@ -123,60 +132,78 @@ constexpr EvaluationSemantic current_semantic() noexcept
 void handle_contract_violation(const ContractViolation& violation) noexcept;
 void invoke_default_contract_violation_handler(const ContractViolation& violation) noexcept;
 
+namespace details
+{
+
+template <EvaluationSemantic SEMANTIC, typename PredicateT>
+void check_predicate_runtime(const PredicateT& predicate, const char* comment, const AssertionKind assertion_kind,
+                             const SourceLocation source_location) noexcept
+{
+  bool violated = false;
+  bool handled = false;
+  try
+  {
+    const bool result(predicate()); // Use the predicate's boolean conversion, not operator!().
+    violated = !result;
+  }
+  catch (...)
+  {
+    violated = true;
+    ContractViolationHandler<SEMANTIC>::handle_violation(DetectionMode::EVALUATION_EXCEPTION, comment, assertion_kind,
+                                                         source_location);
+    handled = true;
+  }
+
+  if (violated && !handled)
+  {
+    ContractViolationHandler<SEMANTIC>::handle_violation(DetectionMode::PREDICATE_FALSE, comment, assertion_kind,
+                                                         source_location);
+  }
+}
+
+} // namespace details
+
 template <typename PredicateT>
-void check_predicate(const PredicateT& predicate, const char* comment, const AssertionKind assertion_kind,
-                     const SourceLocation source_location) noexcept
+constexpr void check_predicate(const PredicateT& predicate, const char* comment, const AssertionKind assertion_kind,
+                               const SourceLocation source_location) noexcept
 {
   constexpr auto SEMANTIC = current_semantic();
-  if constexpr (SEMANTIC == EvaluationSemantic::IGNORE)
+  if constexpr (SEMANTIC != EvaluationSemantic::IGNORE)
   {
-    std::ignore = predicate;
-    std::ignore = comment;
-    std::ignore = assertion_kind;
-    std::ignore = source_location;
-  }
-  else if constexpr ((SEMANTIC == EvaluationSemantic::OBSERVE) || (SEMANTIC == EvaluationSemantic::ENFORCE)
-                     || (SEMANTIC == EvaluationSemantic::QUICK_ENFORCE))
-  {
-    bool violated = false;
-    bool handled = false;
-    try
+    if (__builtin_is_constant_evaluated())
     {
-      violated = !predicate();
+      const bool result(predicate()); // Use the predicate's boolean conversion, not operator!().
+      if (!result)
+      {
+        // The non-constexpr handler makes this expression invalid at compile time.
+        details::ContractViolationHandler<SEMANTIC>::handle_violation(DetectionMode::PREDICATE_FALSE, comment,
+                                                                      assertion_kind, source_location);
+      }
     }
-    catch (...)
+    else
     {
-      violated = true;
-      details::ContractViolationHandler<SEMANTIC>::handle_violation(DetectionMode::EVALUATION_EXCEPTION, comment,
-                                                                    assertion_kind, source_location);
-      handled = true;
-    }
-
-    if (violated && !handled)
-    {
-      details::ContractViolationHandler<SEMANTIC>::handle_violation(DetectionMode::PREDICATE_FALSE, comment,
-                                                                    assertion_kind, source_location);
+      details::check_predicate_runtime<SEMANTIC>(predicate, comment, assertion_kind, source_location);
     }
   }
 }
 
 template <typename PredicateT>
-void pre(const PredicateT& predicate, const char* comment,
-         const SourceLocation source_location = SourceLocation::current()) noexcept
+constexpr void pre(const PredicateT& predicate, const char* comment,
+                   const SourceLocation source_location = SourceLocation::current()) noexcept
 {
   check_predicate(predicate, comment, AssertionKind::PRE, source_location);
 }
 
 template <typename PredicateT>
-void post(const PredicateT& predicate, const char* comment,
-          const SourceLocation source_location = SourceLocation::current()) noexcept
+constexpr void post(const PredicateT& predicate, const char* comment,
+                    const SourceLocation source_location = SourceLocation::current()) noexcept
 {
   check_predicate(predicate, comment, AssertionKind::POST, source_location);
 }
 
 template <typename PredicateT>
-void contract_assert(const PredicateT& predicate, const char* comment,
-                     const SourceLocation source_location = SourceLocation::current()) noexcept
+constexpr void contract_assert(const PredicateT& predicate, const char* comment,
+                               const SourceLocation source_location = SourceLocation::current()) noexcept
 {
   check_predicate(predicate, comment, AssertionKind::ASSERT, source_location);
 }
@@ -184,12 +211,16 @@ void contract_assert(const PredicateT& predicate, const char* comment,
 // NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-avoid-do-while)
 #define RTW_CONTRACTS_SELECT_PREDICATE_MACRO(_1, _2, NAME, ...) NAME
 
+// Use the same boolean conversion as an if-condition, without copying the predicate.
+// Unlike static_cast<bool>, this rejects scoped enums.
+// NOLINTBEGIN(readability-simplify-boolean-expr)
 #define RTW_CONTRACTS_CHECK_PREDICATE_3_ARGS(predicate, comment, verb)                                                 \
   do                                                                                                                   \
   {                                                                                                                    \
-    rtw::stl::contracts::verb([&]() { return (predicate); }, comment);                                                 \
+    rtw::stl::contracts::verb([&]() { return (predicate) ? true : false; }, comment);                                  \
   }                                                                                                                    \
   while (false)
+// NOLINTEND(readability-simplify-boolean-expr)
 
 #define RTW_CONTRACTS_CHECK_PREDICATE_2_ARGS(predicate, verb) RTW_CONTRACTS_CHECK_PREDICATE_3_ARGS(predicate, "", verb)
 
