@@ -66,6 +66,24 @@ TEST(Sampler2D, linear_at_texel_center_returns_that_texel)
   EXPECT_THAT(static_cast<sw::Vector4F>(sampler.sample(0.25F, 0.25F)), ::testing::ElementsAre(1, 0, 0, 1));
 }
 
+TEST(Sampler2D, linear_wraps_both_axes_on_a_rectangular_texture)
+{
+  std::array<std::uint32_t, 6> texels{
+      0xFF'00'00'FFU, 0x00'00'00'FFU, 0x00'FF'00'FFU,
+      0x00'00'FF'FFU, 0x00'00'00'FFU, 0xFF'FF'FF'FFU,
+  };
+  const sw::Texture texture{texels.data(), 3, 2};
+  // The footprint spans columns -4/-3 and rows 1/2, half a texel on each axis.
+  const sw::Vector2F uv{-1.0F, 1.0F};
+  const sw::Sampler2D repeat{texture, sw::WrapMode::REPEAT, sw::FilterMode::LINEAR};
+  const sw::Sampler2D mirror{texture, sw::WrapMode::MIRRORED_REPEAT, sw::FilterMode::LINEAR};
+  const sw::Sampler2D clamp{texture, sw::WrapMode::CLAMP_TO_EDGE, sw::FilterMode::LINEAR};
+
+  EXPECT_THAT(repeat.sample(uv), ::testing::ElementsAre(0.5F, 0.5F, 0.5F, 1.0F));
+  EXPECT_THAT(mirror.sample(uv), ::testing::ElementsAre(1, 1, 1, 1));
+  EXPECT_THAT(clamp.sample(uv), ::testing::ElementsAre(0, 0, 1, 1));
+}
+
 TEST(Sampler2D, repeat_wraps_out_of_range)
 {
   const auto texture = make_2x2_texture();

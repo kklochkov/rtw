@@ -7,6 +7,7 @@
 #include "sw_renderer/color_buffer.h"
 #include "sw_renderer/depth_buffer.h"
 #include "sw_renderer/precision.h"
+#include "sw_renderer/programmable_pipeline/builtin_shaders.h"
 #include "sw_renderer/programmable_pipeline/clip_space.h"
 #include "sw_renderer/programmable_pipeline/frame_buffer.h"
 #include "sw_renderer/programmable_pipeline/pipeline_rasterisation.h"
@@ -22,6 +23,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <type_traits>
+#include <typeinfo>
 #include <vector>
 
 namespace rtw::sw_renderer
@@ -81,8 +84,37 @@ constexpr bool inside_scissor(const Scissor& scissor, const std::int32_t x, cons
       && (y < (scissor.y + scissor.height));
 }
 
+inline bool fragment_passes_initial_tests(const PipelineState& state, const DepthBuffer& depth_buffer,
+                                          const Point2I& pixel, const single_precision window_z,
+                                          single_precision& stored_z)
+{
+  if (state.scissor.enabled && !inside_scissor(state.scissor, pixel.x(), pixel.y()))
+  {
+    return false;
+  }
+  if (!state.depth_test_enabled)
+  {
+    return true;
+  }
+  stored_z = depth_buffer.depth(static_cast<std::size_t>(pixel.x()), static_cast<std::size_t>(pixel.y()));
+  return depth_test_passes(state.depth_func, window_z, stored_z);
+}
+
 void write_color(ColorBuffer& color_buffer, std::size_t x, std::size_t y, const Vector4F& source,
                  const BlendState& blend, const ColorMask& mask);
+
+template <typename ShaderT>
+struct BuiltinVaryingComponents
+{
+  constexpr std::uint8_t operator()(const std::uint16_t slot) const noexcept
+  {
+    if (std::is_same_v<ShaderT, TexturedShader> || slot == StandardShader::UV_VARYING)
+    {
+      return 2U;
+    }
+    return slot == StandardShader::LIGHT_VARYING ? 1U : 4U;
+  }
+};
 
 } // namespace details
 
@@ -234,24 +266,16 @@ private:
         continue;
       }
 
+      // A shader-written depth is tested against the same stored depth as the rasterised depth.
+      single_precision stored_z{};
+      const auto fragment_visible = [&](const Point2I& p, const single_precision window_z) {
+        return details::fragment_passes_initial_tests(state, framebuffer.depth_buffer(), p, window_z, stored_z);
+      };
+
       const auto shade_fragment = [&](const Point2I& p,
                                       const RegisterFile<single_precision, MAX_VARYING_COUNT>& varyings,
                                       const single_precision window_z, const single_precision inv_w)
       {
-        if (state.scissor.enabled && !details::inside_scissor(state.scissor, p.x(), p.y()))
-        {
-          return;
-        }
-
-        auto& depth_buffer = framebuffer.depth_buffer();
-        const auto x = static_cast<std::size_t>(p.x());
-        const auto y = static_cast<std::size_t>(p.y());
-        const auto stored_z = depth_buffer.depth(x, y);
-        if (state.depth_test_enabled && !details::depth_test_passes(state.depth_func, window_z, stored_z))
-        {
-          return;
-        }
-
         const FragmentContext context{
             Vector4F{static_cast<single_precision>(p.x()) + 0.5F, static_cast<single_precision>(p.y()) + 0.5F, window_z,
                      inv_w},
@@ -270,28 +294,50 @@ private:
         {
           return;
         }
+        const auto x = static_cast<std::size_t>(p.x());
+        const auto y = static_cast<std::size_t>(p.y());
         if (state.depth_write_enabled)
         {
-          depth_buffer.set_depth(x, y, depth);
+          framebuffer.depth_buffer().set_depth(x, y, depth);
         }
 
         details::write_color(framebuffer.color_buffer(), x, y, fragment.color, state.blend, state.color_mask);
       };
 
+      const auto test_and_shade = [&](const Point2I& p,
+                                      const RegisterFile<single_precision, MAX_VARYING_COUNT>& varyings,
+                                      const single_precision window_z, const single_precision inv_w) {
+        if (fragment_visible(p, window_z))
+        {
+          shade_fragment(p, varyings, window_z, inv_w);
+        }
+      };
+
       switch (state.polygon_mode)
       {
       case PolygonMode::FILL:
-        fill_triangle_bbox(w0, w1, w2, cv0.varyings, cv1.varyings, cv2.varyings, bounds, shade_fragment);
+        if constexpr (std::is_same_v<ShaderT, TexturedShader> || std::is_same_v<ShaderT, StandardShader>)
+        {
+          // A derived shader passed through a base reference may read extra components.
+          if (typeid(program) == typeid(ShaderT))
+          {
+            fill_triangle_bbox(w0, w1, w2, cv0.varyings, cv1.varyings, cv2.varyings, bounds, shade_fragment,
+                               details::BuiltinVaryingComponents<ShaderT>{}, fragment_visible);
+            break;
+          }
+        }
+        fill_triangle_bbox(w0, w1, w2, cv0.varyings, cv1.varyings, cv2.varyings, bounds, shade_fragment,
+                           details::FullVaryingComponents{}, fragment_visible);
         break;
       case PolygonMode::LINE:
-        draw_line_varyings(w0, w1, cv0.varyings, cv1.varyings, bounds, shade_fragment);
-        draw_line_varyings(w1, w2, cv1.varyings, cv2.varyings, bounds, shade_fragment);
-        draw_line_varyings(w2, w0, cv2.varyings, cv0.varyings, bounds, shade_fragment);
+        draw_line_varyings(w0, w1, cv0.varyings, cv1.varyings, bounds, test_and_shade);
+        draw_line_varyings(w1, w2, cv1.varyings, cv2.varyings, bounds, test_and_shade);
+        draw_line_varyings(w2, w0, cv2.varyings, cv0.varyings, bounds, test_and_shade);
         break;
       case PolygonMode::POINT:
-        draw_point_varyings(w0, cv0.varyings, bounds, shade_fragment, cv0.point_size);
-        draw_point_varyings(w1, cv1.varyings, bounds, shade_fragment, cv1.point_size);
-        draw_point_varyings(w2, cv2.varyings, bounds, shade_fragment, cv2.point_size);
+        draw_point_varyings(w0, cv0.varyings, bounds, test_and_shade, cv0.point_size);
+        draw_point_varyings(w1, cv1.varyings, bounds, test_and_shade, cv1.point_size);
+        draw_point_varyings(w2, cv2.varyings, bounds, test_and_shade, cv2.point_size);
         break;
       }
 

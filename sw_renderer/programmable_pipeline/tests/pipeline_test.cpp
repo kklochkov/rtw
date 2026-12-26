@@ -247,6 +247,42 @@ TEST(Pipeline, draw_arrays_fills_color_and_depth)
   EXPECT_EQ(stats.triangles_clipped, 0U);
 }
 
+TEST(Pipeline, fill_checks_both_rasterised_and_shader_written_depth)
+{
+  class DepthProgram : public ConstantColorProgram
+  {
+  public:
+    DepthProgram() : ConstantColorProgram{RED} {}
+
+    FragmentShaderOutput fragment(const DynamicVaryings& /*varyings*/, const FragmentContext& context) const override
+    {
+      FragmentShaderOutput out;
+      out.color = RED;
+      out.depth = context.frag_coord.x() < 3.0F ? 0.125F : 0.75F;
+      return out;
+    }
+  };
+
+  FrameBuffer framebuffer{WIDTH, HEIGHT};
+  framebuffer.clear(Color{}, 1.0F);
+  framebuffer.depth_buffer().set_depth(1U, 4U, 0.25F);
+  framebuffer.depth_buffer().set_depth(4U, 4U, 0.625F);
+  framebuffer.depth_buffer().set_depth(6U, 4U, 0.875F);
+
+  const auto vertices = full_screen_triangle(RED);
+  Pipeline pipeline;
+  RenderStats stats;
+  pipeline.draw_arrays(DepthProgram{}, make_stream(vertices), make_state(), framebuffer, stats);
+
+  // The rasterised depth (0.5) fails at the first pixel; the shader's depth fails at the second.
+  EXPECT_EQ(framebuffer.color_buffer().pixel(1U, 4U), Color{});
+  EXPECT_FLOAT_EQ(framebuffer.depth_buffer().depth(1U, 4U), 0.25F);
+  EXPECT_EQ(framebuffer.color_buffer().pixel(4U, 4U), Color{});
+  EXPECT_FLOAT_EQ(framebuffer.depth_buffer().depth(4U, 4U), 0.625F);
+  EXPECT_EQ(framebuffer.color_buffer().pixel(6U, 4U), Color{RED});
+  EXPECT_FLOAT_EQ(framebuffer.depth_buffer().depth(6U, 4U), 0.75F);
+}
+
 TEST(Pipeline, varying_is_interpolated_across_the_triangle)
 {
   FrameBuffer framebuffer{WIDTH, HEIGHT};

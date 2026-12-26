@@ -27,15 +27,29 @@ constexpr inline bool IS_VARYING_RASTERISE_CALLBACK_V =
     std::is_invocable_r_v<void, RasteriseCallbackT, const Point2I&, const RegisterFile<single_precision, N>&,
                           single_precision, single_precision>;
 
+struct FullVaryingComponents
+{
+  constexpr std::uint8_t operator()(std::uint16_t /*slot*/) const noexcept { return 4U; }
+};
+
+struct AllFragmentsVisible
+{
+  constexpr bool operator()(const Point2I& /*pixel*/, single_precision /*window_z*/) const noexcept { return true; }
+};
+
 } // namespace details
 
 template <std::uint16_t N, typename RasteriseCallbackT,
-          typename = std::enable_if_t<details::IS_VARYING_RASTERISE_CALLBACK_V<N, RasteriseCallbackT>>>
+          typename = std::enable_if_t<details::IS_VARYING_RASTERISE_CALLBACK_V<N, RasteriseCallbackT>>,
+          typename VaryingComponentsT = details::FullVaryingComponents,
+          typename FragmentVisibleT = details::AllFragmentsVisible>
 constexpr void fill_triangle_bbox(const Vector4F& p0, const Vector4F& p1, const Vector4F& p2,
                                   const RegisterFile<single_precision, N>& varyings0,
                                   const RegisterFile<single_precision, N>& varyings1,
                                   const RegisterFile<single_precision, N>& varyings2, const math::BoundingBoxI& bounds,
-                                  RasteriseCallbackT rasterise)
+                                  RasteriseCallbackT rasterise,
+                                  const VaryingComponentsT varying_components = {},
+                                  const FragmentVisibleT fragment_visible = {})
 {
   // Bounding-box rasterization via incremental edge functions in the style of
   // Juan Pineda's "A Parallel Algorithm for Polygon Rasterization".
@@ -120,27 +134,49 @@ constexpr void fill_triangle_bbox(const Vector4F& p0, const Vector4F& p1, const 
       if ((w0 >= 0) && (w1 >= 0) && (w2 >= 0))
       {
         const auto window_z = static_cast<single_precision>(window_z_acc);
-
-        const auto sw0 = static_cast<single_precision>(w0);
-        const auto sw1 = static_cast<single_precision>(w1);
-        const auto sw2 = static_cast<single_precision>(w2);
-        const auto c0 = sw0 * inv_w0;
-        const auto c1 = sw1 * inv_w1;
-        const auto c2 = sw2 * inv_w2;
-        const auto inv_w = c0 + c1 + c2;
-
-        if (active_count > 0U)
+        const Point2I pixel{x, y};
+        if (fragment_visible(pixel, window_z))
         {
-          const auto recip = single_precision{1} / inv_w;
-          for (std::uint16_t slot = 0U; slot < active_count; ++slot)
-          {
-            const auto accumulated = (stl::at_unsafe(varyings0, slot) * c0) + (stl::at_unsafe(varyings1, slot) * c1)
-                                   + (stl::at_unsafe(varyings2, slot) * c2);
-            stl::at_unsafe(varyings, slot) = accumulated * recip;
-          }
-        }
+          const auto sw0 = static_cast<single_precision>(w0);
+          const auto sw1 = static_cast<single_precision>(w1);
+          const auto sw2 = static_cast<single_precision>(w2);
+          const auto c0 = sw0 * inv_w0;
+          const auto c1 = sw1 * inv_w1;
+          const auto c2 = sw2 * inv_w2;
+          const auto inv_w = c0 + c1 + c2;
 
-        rasterise(Point2I{x, y}, varyings, window_z, inv_w);
+          if (active_count > 0U)
+          {
+            const auto recip = single_precision{1} / inv_w;
+            for (std::uint16_t slot = 0U; slot < active_count; ++slot)
+            {
+              const auto& v0 = stl::at_unsafe(varyings0, slot);
+              const auto& v1 = stl::at_unsafe(varyings1, slot);
+              const auto& v2 = stl::at_unsafe(varyings2, slot);
+              switch (varying_components(slot))
+              {
+              case 1U:
+              {
+                const auto x_value = ((v0.x() * c0) + (v1.x() * c1) + (v2.x() * c2)) * recip;
+                stl::at_unsafe(varyings, slot) =
+                    Vector4F{x_value, single_precision{0}, single_precision{0}, single_precision{0}};
+                break;
+              }
+              case 2U:
+              {
+                const auto xy = ((v0.xy() * c0) + (v1.xy() * c1) + (v2.xy() * c2)) * recip;
+                stl::at_unsafe(varyings, slot) = Vector4F{xy.x(), xy.y(), single_precision{0}, single_precision{0}};
+                break;
+              }
+              default:
+                stl::at_unsafe(varyings, slot) = ((v0 * c0) + (v1 * c1) + (v2 * c2)) * recip;
+                break;
+              }
+            }
+          }
+
+          rasterise(pixel, varyings, window_z, inv_w);
+        }
       }
 
       w0 -= edge_a.y();

@@ -79,11 +79,15 @@ private:
     switch (mode)
     {
     case WrapMode::REPEAT:
-      return static_cast<std::size_t>(((coord % signed_size) + signed_size) % signed_size);
+    {
+      const auto remainder = coord % signed_size;
+      return static_cast<std::size_t>(remainder < 0 ? remainder + signed_size : remainder);
+    }
     case WrapMode::MIRRORED_REPEAT:
     {
       const auto period = 2 * signed_size;
-      const auto mod = ((coord % period) + period) % period;
+      const auto remainder = coord % period;
+      const auto mod = remainder < 0 ? remainder + period : remainder;
       return static_cast<std::size_t>((mod < signed_size) ? mod : (period - mod - 1));
     }
     case WrapMode::CLAMP_TO_EDGE:
@@ -121,10 +125,15 @@ private:
     const auto sx = x - static_cast<single_precision>(x0);
     const auto sy = y - static_cast<single_precision>(y0);
 
-    const auto c00 = fetch(texture, x0, y0, mode);
-    const auto c10 = fetch(texture, x1, y0, mode);
-    const auto c01 = fetch(texture, x0, y1, mode);
-    const auto c11 = fetch(texture, x1, y1, mode);
+    const auto wrapped_x0 = wrap_coordinate(x0, texture.width(), mode);
+    const auto wrapped_x1 = wrap_coordinate(x1, texture.width(), mode);
+    const auto wrapped_y0 = wrap_coordinate(y0, texture.height(), mode);
+    const auto wrapped_y1 = wrap_coordinate(y1, texture.height(), mode);
+
+    const auto c00 = static_cast<Vector4F>(texture.texel(wrapped_x0, wrapped_y0));
+    const auto c10 = static_cast<Vector4F>(texture.texel(wrapped_x1, wrapped_y0));
+    const auto c01 = static_cast<Vector4F>(texture.texel(wrapped_x0, wrapped_y1));
+    const auto c11 = static_cast<Vector4F>(texture.texel(wrapped_x1, wrapped_y1));
 
     const auto top = math::lerp(c00, c10, sx);
     const auto bottom = math::lerp(c01, c11, sx);

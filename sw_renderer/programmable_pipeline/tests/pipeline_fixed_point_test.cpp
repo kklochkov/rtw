@@ -1,6 +1,7 @@
 #include "sw_renderer/programmable_pipeline/pipeline.h"
 
 #include "sw_renderer/color.h"
+#include "sw_renderer/programmable_pipeline/builtin_shaders.h"
 #include "sw_renderer/programmable_pipeline/frame_buffer.h"
 #include "sw_renderer/programmable_pipeline/pipeline_state.h"
 #include "sw_renderer/programmable_pipeline/shader.h"
@@ -238,6 +239,100 @@ TEST(PipelineFixedPoint, templated_overload_matches_virtual_overload)
     }
   }
   EXPECT_EQ(templated_stats.triangles_rendered, virtual_stats.triangles_rendered);
+}
+
+TEST(PipelineFixedPoint, builtin_textured_fills_match_full_varying_interpolation)
+{
+  struct TexturedVertex
+  {
+    std::array<float, 4> position;
+    std::array<float, 2> uv;
+    std::array<float, 3> normal;
+    std::array<float, 4> color;
+  };
+  const std::array<TexturedVertex, 3> vertices{{
+      {{-0.5F, -0.5F, 0.0F, 0.5F}, {0.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.8F, 0.2F, 0.5F, 1.0F}},
+      {{6.0F, -2.0F, 0.25F, 2.0F}, {2.0F, 0.0F}, {0.0F, 0.8F, 0.6F}, {0.3F, 1.0F, 0.5F, 0.7F}},
+      {{-4.0F, 12.0F, 1.0F, 4.0F}, {0.0F, 2.0F}, {0.8F, 0.0F, 0.6F}, {0.2F, 0.5F, 1.0F, 0.5F}},
+  }};
+  const VertexLayout layout{
+      {VertexAttribute{attribute_location::POSITION, offsetof(TexturedVertex, position), ComponentType::FLOAT32, 4U},
+       VertexAttribute{attribute_location::UV, offsetof(TexturedVertex, uv), ComponentType::FLOAT32, 2U},
+       VertexAttribute{attribute_location::NORMAL, offsetof(TexturedVertex, normal), ComponentType::FLOAT32, 3U},
+       VertexAttribute{attribute_location::COLOR, offsetof(TexturedVertex, color), ComponentType::FLOAT32, 4U}},
+      sizeof(TexturedVertex)};
+  const RawVertexStream stream{layout, stl::as_bytes(stl::make_span(vertices))};
+  std::array<std::uint32_t, 4> texels{0xFF'00'00'FFU, 0x00'FF'00'FFU, 0x00'00'FF'FFU, 0xFF'FF'FF'FFU};
+  const Texture texture{texels.data(), 2U, 2U};
+  const auto compare_draws = [&stream](const auto& program) {
+    FrameBuffer textured{WIDTH, HEIGHT};
+    FrameBuffer reference{WIDTH, HEIGHT};
+    textured.clear(Color{}, single_precision{1});
+    reference.clear(Color{}, single_precision{1});
+    RenderStats stats;
+    RenderStats reference_stats;
+    Pipeline pipeline;
+    pipeline.draw_arrays(program, stream, make_state(), textured, stats);
+    pipeline.draw_arrays(static_cast<const IShaderProgram&>(program), stream, make_state(), reference, reference_stats);
+
+    ASSERT_GT(stats.triangles_rendered, 0U);
+    EXPECT_NE(reference.color_buffer().pixel(3U, 3U), Color{});
+    for (std::size_t y = 0U; y < HEIGHT; ++y)
+    {
+      for (std::size_t x = 0U; x < WIDTH; ++x)
+      {
+        EXPECT_EQ(textured.color_buffer().pixel(x, y), reference.color_buffer().pixel(x, y));
+        EXPECT_EQ(textured.depth_buffer().depth(x, y), reference.depth_buffer().depth(x, y));
+      }
+    }
+  };
+
+  const Sampler2D sampler{texture, WrapMode::REPEAT, FilterMode::LINEAR};
+  TexturedShader textured;
+  textured.set_sampler(sampler);
+  compare_draws(textured);
+
+  StandardShader standard;
+  standard.set_sampler(sampler);
+  standard.set_use_texture(true);
+  compare_draws(standard);
+  standard.set_use_lighting(true);
+  compare_draws(standard);
+  standard.set_use_vertex_color(true);
+  compare_draws(standard);
+}
+
+TEST(PipelineFixedPoint, textured_base_reference_preserves_derived_shader_varyings)
+{
+  class UsesVaryingW : public TexturedShader
+  {
+  public:
+    VertexShaderOutput vertex(const AttributeView& input, const VertexContext&) const override
+    {
+      VertexShaderOutput out;
+      out.position = input.attribute(POSITION_LOCATION);
+      out.varyings[UV_VARYING] = Vector4F{0, 0, 0, 1};
+      return out;
+    }
+
+    FragmentShaderOutput fragment(const DynamicVaryings& varyings, const FragmentContext&) const override
+    {
+      FragmentShaderOutput out;
+      out.color = varyings[UV_VARYING].w() > single_precision{0.5F} ? RED : BLUE;
+      return out;
+    }
+  };
+
+  const auto vertices = full_screen_triangle();
+  const UsesVaryingW program;
+  const TexturedShader& base = program;
+  FrameBuffer framebuffer{WIDTH, HEIGHT};
+  framebuffer.clear(Color{}, single_precision{1});
+  RenderStats stats;
+  Pipeline pipeline;
+  pipeline.draw_arrays(base, make_stream(vertices), make_state(), framebuffer, stats);
+
+  EXPECT_EQ(framebuffer.color_buffer().pixel(4U, 4U), Color{RED});
 }
 
 TEST(PipelineFixedPoint, draw_arrays_instanced_propagates_instance_id)
