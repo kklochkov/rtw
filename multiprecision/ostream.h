@@ -41,8 +41,8 @@ std::ostream& operator<<(std::ostream& os, const FixedPoint<T, FRAC_BITS, Satura
   return os;
 }
 
-template <typename T>
-std::ostream& operator<<(std::ostream& os, const Rational<T> value) noexcept
+template <typename T, typename IntermediateT>
+std::ostream& operator<<(std::ostream& os, const Rational<T, IntermediateT> value) noexcept
 {
   const auto temp_format = os.flags();
   os << value.numerator();

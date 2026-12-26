@@ -10,18 +10,18 @@ namespace rtw::multiprecision::math
 /// @param[in] value The rational number.
 /// @return |value| (non-negative rational with same magnitude).
 ///         For numerator == MIN (cannot be negated), saturates numerator to MAX.
-template <typename T, typename = std::enable_if_t<std::is_signed_v<T>>>
-constexpr Rational<T> abs(const Rational<T> value) noexcept
+template <typename T, typename IntermediateT, typename = std::enable_if_t<std::is_signed_v<T>>>
+constexpr Rational<T, IntermediateT> abs(const Rational<T, IntermediateT> value) noexcept
 {
-  return Rational<T>(math::abs(value.numerator()), value.denominator());
+  return Rational<T, IntermediateT>(math::abs(value.numerator()), value.denominator());
 }
 
 /// @brief Returns the largest integer rational not greater than @p value.
 /// @tparam T Signed integer type.
 /// @param[in] value The rational number.
 /// @return floor(value) as a rational with denominator 1.
-template <typename T>
-constexpr Rational<T> floor(const Rational<T> value) noexcept
+template <typename T, typename IntermediateT>
+constexpr Rational<T, IntermediateT> floor(const Rational<T, IntermediateT> value) noexcept
 {
   const T num = value.numerator();
   const T den = value.denominator();
@@ -34,15 +34,15 @@ constexpr Rational<T> floor(const Rational<T> value) noexcept
     --result;
   }
 
-  return Rational<T>(result, T{1});
+  return Rational<T, IntermediateT>(result, T{1});
 }
 
 /// @brief Returns the smallest integer rational not less than @p value.
 /// @tparam T Signed integer type.
 /// @param[in] value The rational number.
 /// @return ceil(value) as a rational with denominator 1.
-template <typename T>
-constexpr Rational<T> ceil(const Rational<T> value) noexcept
+template <typename T, typename IntermediateT>
+constexpr Rational<T, IntermediateT> ceil(const Rational<T, IntermediateT> value) noexcept
 {
   const T num = value.numerator();
   const T den = value.denominator();
@@ -55,15 +55,15 @@ constexpr Rational<T> ceil(const Rational<T> value) noexcept
     ++result;
   }
 
-  return Rational<T>(result, T{1});
+  return Rational<T, IntermediateT>(result, T{1});
 }
 
 /// @brief Rounds to the nearest integer (half away from zero).
 /// @tparam T Signed integer type.
 /// @param[in] value The rational number.
 /// @return round(value) as a rational with denominator 1.
-template <typename T>
-constexpr Rational<T> round(const Rational<T> value) noexcept
+template <typename T, typename IntermediateT>
+constexpr Rational<T, IntermediateT> round(const Rational<T, IntermediateT> value) noexcept
 {
   const T num = value.numerator();
   const T den = value.denominator();
@@ -74,27 +74,25 @@ constexpr Rational<T> round(const Rational<T> value) noexcept
     return value;
   }
 
-  // Compute (|num| + den/2) / den, then restore sign
-  // This implements round-half-away-from-zero semantics
-  const T half_den = den / T{2};
-  T result = (math::abs(num) + half_den) / den;
-
-  if (num < 0)
+  // Compare the remainder with half the denominator without adding to |num|.
+  T result = num / den;
+  const T remainder = math::abs(num % den);
+  if (remainder >= (den / T{2} + den % T{2}))
   {
-    result = -result;
+    result += num < 0 ? T{-1} : T{1};
   }
 
-  return Rational<T>(result, T{1});
+  return Rational<T, IntermediateT>(result, T{1});
 }
 
 /// @brief Truncates toward zero (discards fractional part).
 /// @tparam T Signed integer type.
 /// @param[in] value The rational number.
 /// @return trunc(value) as a rational with denominator 1.
-template <typename T>
-constexpr Rational<T> trunc(const Rational<T> value) noexcept
+template <typename T, typename IntermediateT>
+constexpr Rational<T, IntermediateT> trunc(const Rational<T, IntermediateT> value) noexcept
 {
-  return Rational<T>(value.numerator() / value.denominator(), T{1});
+  return Rational<T, IntermediateT>(value.numerator() / value.denominator(), T{1});
 }
 
 /// Raise a rational number to an integer power.
@@ -103,13 +101,13 @@ constexpr Rational<T> trunc(const Rational<T> value) noexcept
 /// @param[in] base The base rational number.
 /// @param[in] exponent The integer exponent (can be negative).
 /// @return base raised to the power of exponent.
-template <typename T>
-constexpr Rational<T> pow(Rational<T> base, const std::int32_t exponent) noexcept
+template <typename T, typename IntermediateT>
+constexpr Rational<T, IntermediateT> pow(Rational<T, IntermediateT> base, const std::int32_t exponent) noexcept
 {
   // Handle zero exponent
   if (exponent == 0)
   {
-    return Rational<T>(T{1}, T{1});
+    return Rational<T, IntermediateT>(T{1}, T{1});
   }
 
   // Handle negative exponent: x^(-n) = (1/x)^n
@@ -118,7 +116,7 @@ constexpr Rational<T> pow(Rational<T> base, const std::int32_t exponent) noexcep
   {
     assert(base.numerator() != 0 && "pow: zero base with negative exponent");
     // Invert the base: swap numerator and denominator
-    base = Rational<T>(base.denominator(), base.numerator());
+    base = Rational<T, IntermediateT>(base.denominator(), base.numerator());
     // Avoid UB from -INT32_MIN: negate via unsigned arithmetic.
     exp = static_cast<std::uint32_t>(~static_cast<std::uint32_t>(exponent) + 1U);
   }
@@ -128,15 +126,18 @@ constexpr Rational<T> pow(Rational<T> base, const std::int32_t exponent) noexcep
   }
 
   // Exponentiation by squaring
-  Rational<T> result(T{1}, T{1});
+  Rational<T, IntermediateT> result(T{1}, T{1});
   while (exp > 0U)
   {
     if ((exp & 1U) != 0U)
     {
       result *= base;
     }
-    base *= base;
     exp >>= 1U;
+    if (exp > 0U)
+    {
+      base *= base;
+    }
   }
 
   return result;

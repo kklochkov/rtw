@@ -1,5 +1,4 @@
 #include "multiprecision/fixed_point.h"
-#include "multiprecision/int128.h"
 
 #include <benchmark/benchmark.h>
 
@@ -12,22 +11,12 @@
 // cost of `FixedPoint32` add / subtract / multiply (the operations on the per-pixel rasteriser hot path) and
 // divide (which the rasteriser uses only per triangle, never per pixel), and contrast them with the
 // native-`int64`-backed `FixedPoint16`.
-//
-// To back the "all operations are at the bit-identical optimization limit" audit with measurements rather
-// than reasoning, every arithmetic operation of both types is covered: add / subtract / multiply / divide /
-// modulo for `FixedPoint16` and `FixedPoint32`, and add / subtract / multiply / divide / modulo for the raw
-// `Int128`. The `Int128` operands are sized to expose each primitive's real cost: full 128-bit values for
-// the O(1) add / subtract (to exercise carry / borrow) and for division dividends (to drive the
-// shift-and-subtract loop), with bounded non-zero divisors (magnitude >= 2, mixed sign) so division is
-// always defined and never hits the `min() / -1` overflow. `bm_int128_mul` keeps 64-bit-ranged operands
-// because that is exactly how `FixedPoint32` multiply uses it (both factors are sign-extended `int64`).
 
 namespace
 {
 
 using rtw::multiprecision::FixedPoint16;
 using rtw::multiprecision::FixedPoint32;
-using rtw::multiprecision::Int128;
 
 constexpr std::size_t COUNT = 256U;
 
@@ -65,45 +54,12 @@ std::array<Fp, COUNT> make_divisors(const std::uint64_t seed)
   return values;
 }
 
-/// Deterministic full-width `Int128` values (independent high and low halves) so the O(1) add / subtract
-/// exercise carry / borrow across the half boundary and division dividends drive the shift-and-subtract loop.
-std::array<Int128, COUNT> make_int128_values(const std::uint64_t seed)
-{
-  std::array<Int128, COUNT> values{};
-  std::uint64_t s = seed;
-  for (auto& value : values)
-  {
-    s = (s * 6'364'136'223'846'793'005ULL) + 1'442'695'040'888'963'407ULL;
-    const auto hi = static_cast<std::int64_t>(s);
-    s = (s * 6'364'136'223'846'793'005ULL) + 1'442'695'040'888'963'407ULL;
-    const auto lo = s;
-    value = Int128{hi, lo};
-  }
-  return values;
-}
-
-/// Deterministic `Int128` divisors with magnitude in roughly [2, 2^32) and mixed sign: never zero and never
-/// +/-1, so division is always defined and can never reach the `min() / -1` overflow precondition.
-std::array<Int128, COUNT> make_int128_divisors(const std::uint64_t seed)
-{
-  std::array<Int128, COUNT> values{};
-  std::uint64_t s = seed;
-  for (auto& value : values)
-  {
-    s = (s * 6'364'136'223'846'793'005ULL) + 1'442'695'040'888'963'407ULL;
-    const auto magnitude = static_cast<std::int64_t>((s >> 32U) + 2U); // [2, 2^32 + 1]
-    const auto sign = ((s >> 10U) & 1U) != 0U ? std::int64_t{-1} : std::int64_t{1};
-    value = Int128{magnitude * sign};
-  }
-  return values;
-}
-
 template <typename Fp>
 void bm_add(benchmark::State& state)
 {
   const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
   const auto rhs = make_values<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
+  while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
@@ -118,7 +74,7 @@ void bm_sub(benchmark::State& state)
 {
   const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
   const auto rhs = make_values<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
+  while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
@@ -133,7 +89,7 @@ void bm_mul(benchmark::State& state)
 {
   const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
   const auto rhs = make_values<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
+  while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
@@ -148,7 +104,7 @@ void bm_div(benchmark::State& state)
 {
   const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
   const auto rhs = make_divisors<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
+  while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
@@ -163,85 +119,7 @@ void bm_mod(benchmark::State& state)
 {
   const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
   const auto rhs = make_divisors<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
-  {
-    for (std::size_t i = 0U; i < COUNT; ++i)
-    {
-      auto result = lhs[i] % rhs[i];
-      benchmark::DoNotOptimize(result);
-    }
-  }
-}
-
-void bm_int128_mul(benchmark::State& state)
-{
-  std::array<Int128, COUNT> lhs{};
-  std::array<Int128, COUNT> rhs{};
-  std::uint64_t s = 0x12'34'56'78'9a'bc'de'f0ULL;
-  for (std::size_t i = 0U; i < COUNT; ++i)
-  {
-    s = (s * 6'364'136'223'846'793'005ULL) + 1'442'695'040'888'963'407ULL;
-    lhs[i] = Int128{static_cast<std::int64_t>(s)};
-    s = (s * 6'364'136'223'846'793'005ULL) + 1'442'695'040'888'963'407ULL;
-    rhs[i] = Int128{static_cast<std::int64_t>(s)};
-  }
-  for (auto _ : state)
-  {
-    for (std::size_t i = 0U; i < COUNT; ++i)
-    {
-      auto result = lhs[i] * rhs[i];
-      benchmark::DoNotOptimize(result);
-    }
-  }
-}
-
-void bm_int128_add(benchmark::State& state)
-{
-  const auto lhs = make_int128_values(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_int128_values(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
-  {
-    for (std::size_t i = 0U; i < COUNT; ++i)
-    {
-      auto result = lhs[i] + rhs[i];
-      benchmark::DoNotOptimize(result);
-    }
-  }
-}
-
-void bm_int128_sub(benchmark::State& state)
-{
-  const auto lhs = make_int128_values(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_int128_values(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
-  {
-    for (std::size_t i = 0U; i < COUNT; ++i)
-    {
-      auto result = lhs[i] - rhs[i];
-      benchmark::DoNotOptimize(result);
-    }
-  }
-}
-
-void bm_int128_div(benchmark::State& state)
-{
-  const auto lhs = make_int128_values(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_int128_divisors(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
-  {
-    for (std::size_t i = 0U; i < COUNT; ++i)
-    {
-      auto result = lhs[i] / rhs[i];
-      benchmark::DoNotOptimize(result);
-    }
-  }
-}
-
-void bm_int128_mod(benchmark::State& state)
-{
-  const auto lhs = make_int128_values(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_int128_divisors(0x0f'ed'cb'a9'87'65'43'21ULL);
-  for (auto _ : state)
+  while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
@@ -263,10 +141,4 @@ BENCHMARK_TEMPLATE(bm_div, FixedPoint16);
 BENCHMARK_TEMPLATE(bm_div, FixedPoint32);
 BENCHMARK_TEMPLATE(bm_mod, FixedPoint16);
 BENCHMARK_TEMPLATE(bm_mod, FixedPoint32);
-BENCHMARK(bm_int128_add);
-BENCHMARK(bm_int128_sub);
-BENCHMARK(bm_int128_mul);
-BENCHMARK(bm_int128_div);
-BENCHMARK(bm_int128_mod);
-
 BENCHMARK_MAIN();

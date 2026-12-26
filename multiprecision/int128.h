@@ -145,7 +145,7 @@ public:
     }
     else if (shift > 0U)
     {
-      hi_ = (hi_ << shift) | (lo_ >> (LO_BITS - shift));
+      hi_ = static_cast<hi_type>((static_cast<lo_type>(hi_) << shift) | (lo_ >> (LO_BITS - shift)));
       lo_ <<= shift;
     }
     return *this;
@@ -168,7 +168,7 @@ public:
     }
     else if (shift > 0U)
     {
-      lo_ = (lo_ >> shift) | (hi_ << (LO_BITS - shift));
+      lo_ = (lo_ >> shift) | (static_cast<lo_type>(hi_) << (LO_BITS - shift));
       hi_ >>= shift;
     }
     return *this;
@@ -199,7 +199,8 @@ public:
   {
     const auto old_lo = lo_;
     lo_ += rhs.lo_;
-    hi_ += rhs.hi_ + static_cast<hi_type>(lo_ < old_lo);
+    hi_ = static_cast<hi_type>(static_cast<lo_type>(hi_) + static_cast<lo_type>(rhs.hi_)
+                               + static_cast<lo_type>(lo_ < old_lo));
     return *this;
   }
 
@@ -207,7 +208,8 @@ public:
   {
     const auto old_lo = lo_;
     lo_ -= rhs.lo_;
-    hi_ -= rhs.hi_ + static_cast<hi_type>(lo_ > old_lo);
+    hi_ = static_cast<hi_type>(static_cast<lo_type>(hi_) - static_cast<lo_type>(rhs.hi_)
+                               - static_cast<lo_type>(lo_ > old_lo));
     return *this;
   }
 
@@ -347,34 +349,95 @@ private:
     Int<U> remainder{};
   };
 
-  /// Shift-and-subtract division algorithm. Adjusted version of the algorithm from: Hacker's Delight, 2nd Edition
-  /// and the blog post: https://blog.segger.com/algorithms-for-division-part-2-classics
-  /// @param dividend The dividend.
-  /// @param divisor The divisor.
-  /// @return The result of the division.
-  template <typename U = T, typename = std::enable_if_t<std::is_unsigned_v<U>>>
-  constexpr static DivResult<U> div_unsigned(Int<U> dividend, Int<U> divisor) noexcept
+  /// @brief Divides two limbs by a divisor that needs more than half a limb.
+  /// @details Normalize the divisor, then estimate and correct two half-limb quotient digits.
+  /// Each estimate uses native division. The remainder update uses unsigned wraparound:
+  /// the corrected remainder fits in one limb even when the intermediate products do not.
+  template <typename U>
+  constexpr static DivResult<U> div_full_limb(const Int<U> dividend, const U divisor) noexcept
   {
-    assert(divisor != Int<U>{0U} && "Division by zero");
+    constexpr auto HALF_BITS = LO_BITS / 2U;
+    constexpr lo_type BASE = lo_type{1U} << HALF_BITS;
+    constexpr lo_type MASK = BASE - 1U;
 
-    if (dividend < divisor)
+    lo_type high_quotient = 0;
+    auto high_remainder = dividend.hi();
+    if (high_remainder >= divisor)
     {
-      return DivResult<U>{0U, dividend};
+      high_quotient = high_remainder / divisor;
+      high_remainder %= divisor;
     }
 
-    if (divisor == dividend)
+    const auto shift = static_cast<std::uint32_t>(math::count_leading_zero(divisor));
+    const auto normalized = static_cast<lo_type>(divisor << shift);
+    const auto lower = static_cast<lo_type>(dividend.lo() << shift);
+    auto remainder = static_cast<lo_type>(high_remainder << shift);
+    if (shift != 0U)
     {
-      return DivResult<U>{1U, 0U};
+      remainder |= dividend.lo() >> (LO_BITS - shift);
+    }
+    const auto high_digit = normalized >> HALF_BITS;
+    const auto low_digit = normalized & MASK;
+
+    const auto divide_digit = [&](const lo_type digit) {
+      auto estimate = remainder / high_digit;
+      auto trial_remainder = remainder % high_digit;
+      while ((estimate >= BASE) || (estimate * low_digit > (trial_remainder << HALF_BITS) + digit))
+      {
+        --estimate;
+        trial_remainder += high_digit;
+        if (trial_remainder >= BASE)
+        {
+          break;
+        }
+      }
+      remainder = static_cast<lo_type>((remainder << HALF_BITS) + digit - estimate * normalized);
+      return estimate;
+    };
+
+    const auto upper_digit = divide_digit(static_cast<lo_type>(lower >> HALF_BITS));
+    const auto lower_digit = divide_digit(static_cast<lo_type>(lower & MASK));
+    const auto low_quotient = static_cast<lo_type>((upper_digit << HALF_BITS) | lower_digit);
+    return {Int<U>{high_quotient, low_quotient}, static_cast<lo_type>(remainder >> shift)};
+  }
+
+  /// Divides by a two-limb divisor using a one-limb quotient estimate.
+  template <typename U>
+  constexpr static DivResult<U> div_with_quotient_estimate(const Int<U> dividend, const Int<U> divisor) noexcept
+  {
+    const auto shift = LO_BITS - static_cast<std::uint32_t>(math::count_leading_zero(divisor.hi()));
+    const auto scaled_dividend = dividend >> shift;
+    // Rounding the scaled divisor up makes the estimate a lower bound, so its
+    // product with the original divisor cannot overflow. Zero denotes the limb base.
+    const auto scaled_divisor = static_cast<U>((divisor >> shift).lo() + U{1});
+    auto quotient = scaled_divisor == 0U ? scaled_dividend.hi()
+                                         : div_full_limb(scaled_dividend, scaled_divisor).quotient.lo();
+    auto remainder = dividend - Int<U>{quotient} * divisor;
+    // Rounding adds at most one scaled unit; the estimate is at most two short.
+    while (remainder >= divisor)
+    {
+      remainder -= divisor;
+      ++quotient;
+    }
+    return {quotient, remainder};
+  }
+
+  /// Selects the algorithm for a two-limb divisor when the quotient exceeds one.
+  template <typename U>
+  constexpr static DivResult<U> div_two_limb_divisor(const Int<U> dividend, Int<U> divisor) noexcept
+  {
+    const auto bit_width_gap = math::count_leading_zero(divisor.hi()) - math::count_leading_zero(dividend.hi());
+    // Estimation has a setup cost; it beat shift-and-subtract starting at the measured 16-bit gap.
+    constexpr std::int32_t MIN_BIT_GAP_FOR_ESTIMATION = 16;
+    if (bit_width_gap >= MIN_BIT_GAP_FOR_ESTIMATION)
+    {
+      return div_with_quotient_estimate(dividend, divisor);
     }
 
-    DivResult<U> result;
-    result.remainder = dividend;
-
-    const std::int32_t shift = math::count_leading_zero(divisor.hi(), divisor.lo(), Int<U>::HI_BITS)
-                             - math::count_leading_zero(dividend.hi(), dividend.lo(), Int<U>::HI_BITS);
-    divisor <<= shift;
-
-    for (std::int32_t i = 0; i <= shift; ++i)
+    // Shift-and-subtract, adapted from Hacker's Delight, 2nd Edition.
+    DivResult<U> result{0U, dividend};
+    divisor <<= bit_width_gap;
+    for (std::int32_t i = 0; i <= bit_width_gap; ++i)
     {
       result.quotient <<= 1U;
       if (result.remainder >= divisor)
@@ -386,6 +449,55 @@ private:
     }
 
     return result;
+  }
+
+  /// Selects the unsigned division algorithm for the operand widths.
+  template <typename U = T, typename = std::enable_if_t<std::is_unsigned_v<U>>>
+  constexpr static DivResult<U> div_unsigned(const Int<U> dividend, const Int<U> divisor) noexcept
+  {
+    assert(divisor != Int<U>{0U} && "Division by zero");
+
+    if (dividend < divisor)
+    {
+      return {0U, dividend};
+    }
+
+    if (divisor == dividend)
+    {
+      return {1U, 0U};
+    }
+
+    if (divisor.hi() != 0U)
+    {
+      // When the dividend is less than twice the divisor, the quotient is one.
+      if ((dividend >> 1U) < divisor)
+      {
+        return {1U, dividend - divisor};
+      }
+    }
+    else
+    {
+      const auto word_divisor = divisor.lo();
+      if (dividend.hi() == 0U)
+      {
+        return {dividend.lo() / word_divisor, dividend.lo() % word_divisor};
+      }
+
+      constexpr auto HALF_BITS = LO_BITS / 2U;
+      constexpr lo_type HALF_MASK = (lo_type{1U} << HALF_BITS) - 1U;
+      if (word_divisor <= HALF_MASK)
+      {
+        // Bring down half a limb at a time so each remainder and next digit fit in one word.
+        const auto high_quotient = dividend.hi() / word_divisor;
+        const auto upper = ((dividend.hi() % word_divisor) << HALF_BITS) | (dividend.lo() >> HALF_BITS);
+        const auto lower = ((upper % word_divisor) << HALF_BITS) | (dividend.lo() & HALF_MASK);
+        const auto low_quotient = ((upper / word_divisor) << HALF_BITS) | (lower / word_divisor);
+        return {Int<U>{static_cast<U>(high_quotient), static_cast<lo_type>(low_quotient)}, lower % word_divisor};
+      }
+      return div_full_limb(dividend, word_divisor);
+    }
+
+    return div_two_limb_divisor(dividend, divisor);
   }
 
   /// Shift-and-subtract division algorithm. Adjusted version of the algorithm from: Hacker's Delight, 2nd Edition

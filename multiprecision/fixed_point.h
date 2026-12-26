@@ -52,6 +52,17 @@ class FixedPoint
     return static_cast<T>(std::clamp(value, static_cast<U>(MIN_INTEGER), static_cast<U>(MAX_INTEGER)));
   }
 
+  template <std::uint32_t SHIFT>
+  constexpr static SaturationT round_shift_right(const SaturationT value) noexcept
+  {
+    using Unsigned = Int<typename SaturationT::lo_type>;
+    const bool negative = value < SaturationT{0};
+    const auto bits = static_cast<Unsigned>(value);
+    const auto magnitude = negative ? -bits : bits;
+    const auto rounded = (magnitude >> SHIFT) + ((magnitude >> (SHIFT - 1U)) & Unsigned{1});
+    return static_cast<SaturationT>(negative ? -rounded : rounded);
+  }
+
   /// Saturating add/subtract on the underlying type @c T, used by the Int128-backed types where the
   /// saturation bounds are the full range of @c T (so promoting to the software-`Int128` @c SaturationT only
   /// to detect @c T overflow would be wasteful). The arithmetic is done in the unsigned domain (two's
@@ -264,11 +275,15 @@ public:
     // Scale up to avoid losing precision
     auto result = static_cast<SaturationT>(value_) * static_cast<SaturationT>(rhs.value_);
 
-    // Rounding to the nearest integer by adding 1/2 to the fractional part.
-    result /= static_cast<SaturationT>(HALF);
-
-    // Scale back to the original number of fractional bits by dividing by 2 and adding the remainder to round up.
-    result = (result / SaturationT{2}) + (result % SaturationT{2});
+    if constexpr (IS_BIG_INT_V<SaturationT> && (FRAC_BITS > 0U))
+    {
+      result = round_shift_right<FRAC_BITS>(result);
+    }
+    else
+    {
+      result /= static_cast<SaturationT>(HALF);
+      result = (result / SaturationT{2}) + (result % SaturationT{2});
+    }
 
     value_ = saturate_and_cast(result);
     return *this;
@@ -286,8 +301,14 @@ public:
 
     result /= static_cast<SaturationT>(rhs.value_);
 
-    // Scale back to the original number of fractional bits by dividing by 2 and adding the remainder to round up.
-    result = (result / SaturationT{2}) + (result % SaturationT{2});
+    if constexpr (IS_BIG_INT_V<SaturationT>)
+    {
+      result = round_shift_right<1U>(result);
+    }
+    else
+    {
+      result = (result / SaturationT{2}) + (result % SaturationT{2});
+    }
 
     value_ = saturate_and_cast(result);
     return *this;
@@ -296,8 +317,24 @@ public:
   constexpr FixedPoint& operator%=(const FixedPoint rhs) noexcept
   {
     assert(rhs.value_ != 0 && "Modulo by zero");
-    const auto result = static_cast<SaturationT>(value_) % static_cast<SaturationT>(rhs.value_);
-    value_ = saturate_and_cast(result);
+    if constexpr (IS_BIG_INT_V<SaturationT>)
+    {
+      const auto result = static_cast<SaturationT>(value_) % static_cast<SaturationT>(rhs.value_);
+      value_ = static_cast<T>(result);
+    }
+    else
+    {
+      // MIN % -1 is undefined even though its mathematical remainder is zero.
+      if constexpr (std::is_signed_v<T>)
+      {
+        if (rhs.value_ == T{-1})
+        {
+          value_ = 0;
+          return *this;
+        }
+      }
+      value_ %= rhs.value_;
+    }
     return *this;
   }
 

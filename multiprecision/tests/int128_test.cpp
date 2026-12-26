@@ -417,6 +417,7 @@ TEST(Int128, arithmetic_operations)
 
   {
     // Addition
+    EXPECT_EQ(Int128::max() + 1, Int128::min());
     EXPECT_EQ(Int128{0} + Int128{0}, 0);
     EXPECT_EQ(Int128{0} + Int128{-1}, -1);
     EXPECT_EQ(Int128{1} + Int128{0}, 1);
@@ -428,6 +429,7 @@ TEST(Int128, arithmetic_operations)
   }
   {
     // Subtraction
+    EXPECT_EQ(Int128::min() - 1, Int128::max());
     EXPECT_EQ(Int128{0} - Int128{0}, 0);
     EXPECT_EQ(Int128{0} - Int128{-1}, 1);
     EXPECT_EQ(Int128{1} - Int128{0}, 1);
@@ -457,6 +459,14 @@ TEST(Int128, arithmetic_operations)
     EXPECT_EQ(Int128{-42} / Int128{-42}, 1);
     EXPECT_EQ(Int128::max() / Int128::max(), 1);
     EXPECT_EQ(Int128::min() / Int128::min(), 1);
+    const Int128 dividend{0x6a'da'48'd4'89'00'79'66, 0x3c'9c'5c'98'15'0d'5d'69};
+    const Int128 divisor{0x8b'c3'08'fb, 0x8c'b9'cc'9a'3b'80'33'44};
+    EXPECT_EQ(dividend / divisor, 0xc3'b8'7e'08);
+    EXPECT_EQ(dividend % divisor, (Int128{0x1b'7d'b5'e1, 0xd9'ec'a3'4b'7a'f0'4b'49}));
+    EXPECT_EQ(Int128::max() / Int128::min(), 0);
+    EXPECT_EQ(Int128::max() % Int128::min(), Int128::max());
+    EXPECT_EQ(Int128::min() / Int128::max(), -1);
+    EXPECT_EQ(Int128::min() % Int128::max(), -1);
     EXPECT_DEATH(Int128{-1} / Int128{0}, "");
   }
   {
@@ -1060,6 +1070,9 @@ TEST(Int128, shift_boundary_cases)
   using rtw::multiprecision::Int128;
   using rtw::multiprecision::Int128U;
 
+  static_assert((Int128{-1, 0} << 1U) == Int128{-2, 0});
+  static_assert((Int128{-2, 0} >> 63U) == Int128{-4});
+
   // Shift by 0 — identity
   EXPECT_EQ(Int128{42} << 0U, Int128{42});
   EXPECT_EQ(Int128{42} >> 0U, Int128{42});
@@ -1085,6 +1098,56 @@ TEST(Int128, shift_boundary_cases)
 
   // Shift by LO_BITS - 1 (63)
   EXPECT_EQ(Int128U{1} << 63U, (Int128U{0, std::uint64_t{1} << 63U}));
+}
+
+TEST(Int128U, gcd_with_wide_common_factors)
+{
+  using rtw::multiprecision::Int128U;
+  using rtw::multiprecision::math::gcd;
+  static_assert(gcd(Int128U{0}, Int128U{0}) == 0);
+  static_assert(gcd(Int128U{0}, Int128U::max()) == Int128U::max());
+  static_assert(gcd(Int128U{9, 0}, Int128U{3, 0}) == Int128U{3, 0});
+  static_assert(gcd(Int128U{42, 0}, Int128U{30, 0}) == Int128U{6, 0});
+  static_assert(gcd(Int128U{1, 0}, Int128U{0, UINT64_MAX}) == 1);
+}
+
+TEST(Int128, division_across_limb_sizes)
+{
+  using rtw::multiprecision::Int128;
+  const Int128 dividend{1, 0}; // 2^64
+  EXPECT_EQ(dividend / 3, 6'148'914'691'236'517'205LL);
+  EXPECT_EQ(dividend % 3, 1);
+  EXPECT_EQ(-dividend / 3, -6'148'914'691'236'517'205LL);
+  EXPECT_EQ(-dividend % 3, -1);
+  // 2^64 = (2^32 - 1) * (2^32 + 1) + 1.
+  EXPECT_EQ(dividend / 4'294'967'295LL, 4'294'967'297LL);
+  EXPECT_EQ(dividend % 4'294'967'295LL, 1);
+  EXPECT_EQ(dividend / 4'294'967'296LL, 4'294'967'296LL);
+  EXPECT_EQ(dividend % 4'294'967'296LL, 0);
+
+  using rtw::multiprecision::Int128U;
+  constexpr auto WORD_MAX = std::numeric_limits<std::uint64_t>::max();
+  constexpr Int128U full_limb_divisor{WORD_MAX};
+  // (2^128 - 1) = (2^64 - 1) * (2^64 + 1).
+  static_assert(Int128U::max() / full_limb_divisor == Int128U{1, 1});
+  static_assert(Int128U::max() % full_limb_divisor == 0);
+  static_assert((Int128U::max() - 1) / full_limb_divisor == Int128U{1, 0});
+  static_assert((Int128U::max() - 1) % full_limb_divisor == Int128U{WORD_MAX - 1});
+
+  constexpr Int128U limb_base{1, 0};
+  static_assert(Int128U::max() / limb_base == Int128U{WORD_MAX});
+  static_assert(Int128U::max() % limb_base == Int128U{WORD_MAX});
+
+  constexpr Int128U divisor_below_power_of_two{(std::uint64_t{1} << 20U) - 1U, WORD_MAX};
+  constexpr auto QUOTIENT = std::uint64_t{1} << 44U;
+  static_assert(Int128U::max() / divisor_below_power_of_two == Int128U{QUOTIENT});
+  static_assert(Int128U::max() % divisor_below_power_of_two == Int128U{QUOTIENT - 1U});
+
+  const Int128 wide_divisor{1, 1};
+  EXPECT_EQ((Int128{2, 1}) / wide_divisor, 1);
+  EXPECT_EQ((Int128{2, 1}) % wide_divisor, dividend);
+  EXPECT_EQ((Int128{2, 2}) / wide_divisor, 2);
+  EXPECT_EQ((Int128{2, 2}) % wide_divisor, 0);
 }
 
 TEST(Int128, float_conversion_negative_edge_cases)

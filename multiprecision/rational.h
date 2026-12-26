@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <numeric>
 #include <type_traits>
 
 namespace rtw::multiprecision
@@ -22,25 +23,25 @@ enum class RationalError : std::uint8_t
 /// @brief An exact rational number represented as numerator/denominator.
 ///
 /// Rational<T> stores a fraction in lowest terms with a positive denominator.
-/// After every arithmetic operation, the result is normalized via GCD reduction.
+/// Supported arithmetic operations normalize their result via GCD reduction.
 ///
 /// Invariants (maintained after every operation):
 ///   - denominator > 0
 ///   - gcd(|numerator|, denominator) == 1
 ///   - If numerator == 0, denominator == 1
 ///
-/// @note Arithmetic uses a double-width intermediate type (int64_t for T=int32_t, Int128 for T=int64_t)
-/// to avoid overflow in cross-products. If the GCD-reduced result exceeds the representable range of T,
-/// checked operations return RationalError::OVERFLOW and the arithmetic operators report a precondition violation.
-/// Comparisons also use widened cross-multiplication.
+/// @note Binary arithmetic requires native signed storage and a signed, double-width integer intermediate.
+/// If the reduced result exceeds T's range, checked operations return RationalError::OVERFLOW.
+/// Ordering uses widened cross-products when available and continued fractions otherwise.
 ///
 /// @tparam T Underlying signed integer type (or signed big integer via Int<T>).
+/// @tparam IntermediateT Signed intermediate for binary arithmetic.
 ///
 /// Complexity:
 ///   - Addition/Subtraction: O(log(max(a,b))) due to GCD normalization
 ///   - Multiplication/Division: O(log(max(a,b))) due to GCD normalization
-///   - Comparison: O(1) (cross-multiply)
-template <typename T>
+///   - Comparison: O(1) with widening, O(log(max denominator)) otherwise
+template <typename T, typename IntermediateT>
 class Rational
 {
 public:
@@ -60,7 +61,7 @@ public:
       return stl::Unexpected{RationalError::ZERO_DENOMINATOR};
     }
 
-    Rational result{0};
+    Rational result;
     result.numerator_ = numerator;
     result.denominator_ = denominator;
     if (!result.normalize())
@@ -128,9 +129,16 @@ public:
     return static_cast<F>(numerator_) / static_cast<F>(denominator_);
   }
 
-  /// Checked arithmetic reduces the exact result before testing whether it fits in T.
+  /// Checked arithmetic reduces the exact result before checking its range.
   constexpr stl::Expected<Rational, RationalError> checked_add(const Rational other) const noexcept
   {
+    require_widening();
+    if (denominator_ == other.denominator_)
+    {
+      return from_wide(static_cast<WideT>(numerator_) + static_cast<WideT>(other.numerator_),
+                       static_cast<WideT>(denominator_));
+    }
+
     // a/b + c/d = (a*d + b*c) / (b*d)
     // Compute in WideT to avoid intermediate overflow.
     const auto wide_num = static_cast<WideT>(numerator_) * static_cast<WideT>(other.denominator_)
@@ -141,6 +149,13 @@ public:
 
   constexpr stl::Expected<Rational, RationalError> checked_subtract(const Rational other) const noexcept
   {
+    require_widening();
+    if (denominator_ == other.denominator_)
+    {
+      return from_wide(static_cast<WideT>(numerator_) - static_cast<WideT>(other.numerator_),
+                       static_cast<WideT>(denominator_));
+    }
+
     // a/b - c/d = (a*d - b*c) / (b*d)
     const auto wide_num = static_cast<WideT>(numerator_) * static_cast<WideT>(other.denominator_)
                         - static_cast<WideT>(other.numerator_) * static_cast<WideT>(denominator_);
@@ -150,6 +165,19 @@ public:
 
   constexpr stl::Expected<Rational, RationalError> checked_multiply(const Rational other) const noexcept
   {
+    require_widening();
+    if constexpr (std::is_integral_v<T>)
+    {
+      if (other.denominator_ == 1)
+      {
+        return checked_scale(other.numerator_);
+      }
+      if (denominator_ == 1)
+      {
+        return other.checked_scale(numerator_);
+      }
+    }
+
     // a/b * c/d = (a*c) / (b*d)
     const auto wide_num = static_cast<WideT>(numerator_) * static_cast<WideT>(other.numerator_);
     const auto wide_den = static_cast<WideT>(denominator_) * static_cast<WideT>(other.denominator_);
@@ -158,6 +186,7 @@ public:
 
   constexpr stl::Expected<Rational, RationalError> checked_divide(const Rational other) const noexcept
   {
+    require_widening();
     if (other.numerator_ == 0)
     {
       return stl::Unexpected{RationalError::ZERO_DENOMINATOR};
@@ -175,9 +204,10 @@ public:
 
   constexpr Rational& operator++() noexcept
   {
-    // (n + d) / d — GCD unchanged (gcd(n+d, d) = gcd(n, d) = 1), just check bounds.
-    const auto wide_num = static_cast<WideT>(numerator_) + static_cast<WideT>(denominator_);
-    return assign_numerator(wide_num);
+    // Adding the denominator leaves the GCD unchanged.
+    RTW_PRE(numerator_ <= std::numeric_limits<T>::max() - denominator_, "Rational numerator must be representable");
+    numerator_ += denominator_;
+    return *this;
   }
 
   constexpr Rational operator++(int) noexcept
@@ -189,9 +219,9 @@ public:
 
   constexpr Rational& operator--() noexcept
   {
-    // (n - d) / d — GCD unchanged, just check bounds.
-    const auto wide_num = static_cast<WideT>(numerator_) - static_cast<WideT>(denominator_);
-    return assign_numerator(wide_num);
+    RTW_PRE(numerator_ >= std::numeric_limits<T>::min() + denominator_, "Rational numerator must be representable");
+    numerator_ -= denominator_;
+    return *this;
   }
 
   constexpr Rational operator--(int) noexcept
@@ -219,7 +249,6 @@ public:
   /// @}
 
   /// Comparison operators.
-  /// Cross-multiplication uses a wider type to avoid overflow.
   /// @{
   friend constexpr bool operator==(const Rational lhs, const Rational rhs) noexcept
   {
@@ -228,9 +257,15 @@ public:
   friend constexpr bool operator!=(const Rational lhs, const Rational rhs) noexcept { return !(lhs == rhs); }
   friend constexpr bool operator<(const Rational lhs, const Rational rhs) noexcept
   {
-    // Use a wider type for cross-multiplication to avoid overflow.
-    return (static_cast<WideT>(lhs.numerator_) * static_cast<WideT>(rhs.denominator_))
-         < (static_cast<WideT>(rhs.numerator_) * static_cast<WideT>(lhs.denominator_));
+    if constexpr (HAS_WIDE_INTERMEDIATE)
+    {
+      return (static_cast<WideT>(lhs.numerator_) * static_cast<WideT>(rhs.denominator_))
+           < (static_cast<WideT>(rhs.numerator_) * static_cast<WideT>(lhs.denominator_));
+    }
+    else
+    {
+      return compare(lhs, rhs) < 0;
+    }
   }
   friend constexpr bool operator>(const Rational lhs, const Rational rhs) noexcept { return rhs < lhs; }
   friend constexpr bool operator<=(const Rational lhs, const Rational rhs) noexcept { return !(lhs > rhs); }
@@ -238,8 +273,75 @@ public:
   /// @}
 
 private:
-  /// Wider integer type for intermediate arithmetic (avoids overflow in cross-products).
-  using WideT = std::conditional_t<(sizeof(T) <= 4), std::int64_t, Int<std::int64_t>>;
+  constexpr Rational() noexcept = default;
+
+  using WideT = IntermediateT;
+  // Int's conversions between different word widths do not preserve the full value.
+  constexpr static bool HAS_WIDE_INTERMEDIATE =
+      std::is_integral_v<T> && std::numeric_limits<WideT>::is_integer && std::numeric_limits<WideT>::is_signed
+      && (std::numeric_limits<WideT>::digits >= (2 * std::numeric_limits<T>::digits + 1));
+
+  constexpr static void require_widening() noexcept
+  {
+    static_assert(HAS_WIDE_INTERMEDIATE,
+                  "Rational binary arithmetic requires native signed storage and a signed, double-width intermediate");
+  }
+
+  constexpr static std::int32_t compare_positive_fractions(T lhs_num, T lhs_den, T rhs_num, T rhs_den) noexcept
+  {
+    bool reversed = false;
+    while (true)
+    {
+      const auto lhs_whole = lhs_num / lhs_den;
+      const auto rhs_whole = rhs_num / rhs_den;
+      if (lhs_whole != rhs_whole)
+      {
+        const auto result = lhs_whole < rhs_whole ? -1 : 1;
+        return reversed ? -result : result;
+      }
+
+      const auto lhs_rem = lhs_num % lhs_den;
+      const auto rhs_rem = rhs_num % rhs_den;
+      if ((lhs_rem == 0) || (rhs_rem == 0))
+      {
+        if (lhs_rem == rhs_rem)
+        {
+          return 0;
+        }
+        const auto result = lhs_rem == 0 ? -1 : 1;
+        return reversed ? -result : result;
+      }
+
+      lhs_num = lhs_den;
+      lhs_den = lhs_rem;
+      rhs_num = rhs_den;
+      rhs_den = rhs_rem;
+      reversed = !reversed;
+    }
+  }
+
+  constexpr static std::int32_t compare(const Rational lhs, const Rational rhs) noexcept
+  {
+    auto lhs_whole = lhs.numerator_ / lhs.denominator_;
+    auto rhs_whole = rhs.numerator_ / rhs.denominator_;
+    auto lhs_rem = lhs.numerator_ % lhs.denominator_;
+    auto rhs_rem = rhs.numerator_ % rhs.denominator_;
+    if (lhs_rem < 0)
+    {
+      --lhs_whole;
+      lhs_rem = lhs.denominator_ + lhs_rem;
+    }
+    if (rhs_rem < 0)
+    {
+      --rhs_whole;
+      rhs_rem = rhs.denominator_ + rhs_rem;
+    }
+    if (lhs_whole != rhs_whole)
+    {
+      return lhs_whole < rhs_whole ? -1 : 1;
+    }
+    return compare_positive_fractions(lhs_rem, lhs.denominator_, rhs_rem, rhs.denominator_);
+  }
 
   template <typename F>
   static T floating_numerator(const F numerator, const F limit) noexcept
@@ -266,69 +368,67 @@ private:
 
   constexpr Rational& assign_checked(const stl::Expected<Rational, RationalError>& result) noexcept
   {
-    if (result)
-    {
-      *this = *result;
-    }
-    else
-    {
-      RTW_PRE(result.has_value(), "Rational result must have a nonzero denominator and be representable");
-    }
-    return *this;
-  }
-
-  constexpr Rational& assign_numerator(const WideT numerator) noexcept
-  {
-    const bool representable = (numerator >= static_cast<WideT>(std::numeric_limits<T>::min()))
-                            && (numerator <= static_cast<WideT>(std::numeric_limits<T>::max()));
-    if (representable)
-    {
-      numerator_ = static_cast<T>(numerator);
-    }
-    else
-    {
-      RTW_PRE(representable, "Rational numerator must be representable");
-    }
+    RTW_PRE(result.has_value(), "Rational result must have a nonzero denominator and be representable");
+    *this = *result;
     return *this;
   }
 
   /// Reduces the wide fraction before narrowing either part.
   constexpr static stl::Expected<Rational, RationalError> from_wide(WideT wide_num, WideT wide_den) noexcept
   {
-    // Make denominator positive.
+    const auto min = static_cast<WideT>(std::numeric_limits<T>::min());
+    const auto max = static_cast<WideT>(std::numeric_limits<T>::max());
+    if constexpr (IS_SIGNED_BIG_INT_V<WideT>)
     {
-      const auto sign = math::sign(wide_den);
-      wide_num *= sign;
-      wide_den *= sign;
+      // When both raw parts fit, reduce with native division instead of software wide division.
+      if ((wide_num >= min) && (wide_num <= max) && (wide_den >= min) && (wide_den <= max))
+      {
+        return from_fraction(static_cast<T>(wide_num), static_cast<T>(wide_den));
+      }
+    }
+
+    // Make denominator positive. Neither part can reach the intermediate type's minimum.
+    if (wide_den < WideT{0})
+    {
+      wide_num = -wide_num;
+      wide_den = -wide_den;
     }
 
     // Zero numerator: result is 0/1.
     if (wide_num == WideT{0})
     {
-      return Rational{0};
+      return Rational{};
     }
 
-    // GCD reduction (simple Euclid — no MIN concerns in WideT).
-    auto a = math::sign(wide_num) * wide_num;
-    auto b = wide_den;
-    while (b != WideT{0})
-    {
-      const auto rem = a % b;
-      a = b;
-      b = rem;
-    }
-    // a is now gcd(|wide_num|, wide_den)
-    wide_num /= a;
-    wide_den /= a;
+    const auto divisor = gcd_positive(wide_num < WideT{0} ? -wide_num : wide_num, wide_den);
+    wide_num /= divisor;
+    wide_den /= divisor;
 
-    if ((wide_num < static_cast<WideT>(std::numeric_limits<T>::min()))
-        || (wide_num > static_cast<WideT>(std::numeric_limits<T>::max()))
-        || (wide_den > static_cast<WideT>(std::numeric_limits<T>::max())))
+    return from_reduced(wide_num, wide_den);
+  }
+
+  /// Scale a reduced fraction by an integer, cancelling against the denominator first.
+  constexpr stl::Expected<Rational, RationalError> checked_scale(const T factor) const noexcept
+  {
+    using Unsigned = std::make_unsigned_t<T>;
+    const auto bits = static_cast<Unsigned>(factor);
+    const auto magnitude = factor < 0 ? static_cast<Unsigned>(Unsigned{0} - bits) : bits;
+    const auto divisor = static_cast<T>(std::gcd(magnitude, static_cast<Unsigned>(denominator_)));
+    return from_reduced(static_cast<WideT>(numerator_) * static_cast<WideT>(factor / divisor),
+                        static_cast<WideT>(denominator_ / divisor));
+  }
+
+  constexpr static stl::Expected<Rational, RationalError> from_reduced(const WideT wide_num,
+                                                                       const WideT wide_den) noexcept
+  {
+    const auto min = static_cast<WideT>(std::numeric_limits<T>::min());
+    const auto max = static_cast<WideT>(std::numeric_limits<T>::max());
+    if ((wide_num < min) || (wide_num > max) || (wide_den > max))
     {
       return stl::Unexpected{RationalError::OVERFLOW};
     }
 
-    Rational result{0};
+    Rational result;
     result.numerator_ = static_cast<T>(wide_num);
     result.denominator_ = static_cast<T>(wide_den);
     return result;
@@ -367,9 +467,12 @@ private:
       // Fall through to regular GCD.
     }
 
-    const T gcd_value = gcd(math::abs(numerator_), denominator_);
-    numerator_ /= gcd_value;
-    denominator_ /= gcd_value;
+    const T gcd_value = gcd_positive(math::abs(numerator_), denominator_);
+    if (gcd_value != T{1})
+    {
+      numerator_ /= gcd_value;
+      denominator_ /= gcd_value;
+    }
     return true;
   }
 
@@ -396,26 +499,36 @@ private:
     }
   }
 
-  /// @brief Computes the greatest common divisor using Euclid's algorithm.
-  /// @param[in] a First non-negative value.
-  /// @param[in] b Second non-negative value.
-  /// @return gcd(a, b).
-  constexpr static T gcd(T a, T b) noexcept
+  /// @brief Computes the greatest common divisor of two non-negative values.
+  template <typename IntegerT>
+  constexpr static IntegerT gcd_positive(IntegerT lhs, IntegerT rhs) noexcept
   {
-    while (b != 0)
+    if constexpr (IS_SIGNED_BIG_INT_V<IntegerT>)
     {
-      const T rem = a % b;
-      a = b;
-      b = rem;
+      using Unsigned = Int<typename IntegerT::lo_type>;
+      return static_cast<IntegerT>(math::gcd(static_cast<Unsigned>(lhs), static_cast<Unsigned>(rhs)));
     }
-    return a;
+    else if constexpr (std::is_integral_v<IntegerT>)
+    {
+      return std::gcd(lhs, rhs);
+    }
+    else
+    {
+      while (rhs != IntegerT{0})
+      {
+        const auto rem = lhs % rhs;
+        lhs = rhs;
+        rhs = rem;
+      }
+      return lhs;
+    }
   }
 
   T numerator_{0};
   T denominator_{1};
 };
 
-using Rational32 = Rational<std::int32_t>;
-using Rational64 = Rational<std::int64_t>;
+using Rational32 = Rational<std::int32_t, std::int64_t>;
+using Rational64 = Rational<std::int64_t, Int128>;
 
 } // namespace rtw::multiprecision

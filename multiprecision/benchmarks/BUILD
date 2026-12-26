@@ -9,3 +9,23 @@ cc_binary(
         "@google_benchmark//:benchmark_main",
     ],
 )
+
+cc_binary(
+    name = "int128_benchmark",
+    srcs = ["int128_benchmark.cpp"],
+    tags = ["no-clang-tidy"],
+    deps = [
+        "//multiprecision",
+        "@google_benchmark//:benchmark_main",
+    ],
+)
+
+cc_binary(
+    name = "rational_benchmark",
+    srcs = ["rational_benchmark.cpp"],
+    tags = ["no-clang-tidy"],
+    deps = [
+        "//multiprecision",
+        "@google_benchmark//:benchmark_main",
+    ],
+)

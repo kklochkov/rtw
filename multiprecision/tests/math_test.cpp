@@ -198,6 +198,17 @@ TEST(math, fmod_runtime)
   EXPECT_NEAR(fmod(10.0, 3.0), 1.0, 1e-10);
 }
 
+TEST(math, fmod_with_large_quotients)
+{
+  using rtw::multiprecision::math::fmod;
+  static_assert(fmod(0x1p63, 1.0) == 0.0);
+  static_assert(fmod(0x1p64, 3.0) == 1.0);
+  static_assert(fmod(-0x1p64, 3.0) == -1.0);
+  const volatile double dividend = 0x1p64;
+  EXPECT_EQ(fmod(dividend, 3.0), 1.0);
+  EXPECT_TRUE(std::signbit(fmod(-dividend, 1.0)));
+}
+
 TEST(math, fmod_zero_divisor_death)
 {
   EXPECT_DEATH(rtw::multiprecision::math::fmod(1.0, 0.0), ".*");

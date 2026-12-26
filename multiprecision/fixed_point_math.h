@@ -690,7 +690,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> exp(const FixedPoint<T, FRAC_BIT
     return FixedPoint(RAW_VALUE_CONSTRUCT, static_cast<T>(static_cast<UnsignedT>(exp_r.raw_value()) << k));
   }
   // k < 0: right shift
-  if (-k >= static_cast<std::int32_t>(FixedPoint::BITS))
+  if (k <= -static_cast<std::int32_t>(FixedPoint::BITS))
   {
     return FixedPoint{0};
   }
@@ -940,7 +940,6 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> hypot(FixedPoint<T, FRAC_BITS, S
 
 /// Compute the floating-point remainder of x/y.
 /// The result has the same sign as x and magnitude less than |y|.
-/// It is computed as x - trunc(x/y) * y, where trunc(x/y) is the integer quotient of x/y truncated towards zero.
 /// @pre y must not be zero. Violation will trigger assertion failure.
 /// @param[in] x The dividend.
 /// @param[in] y The divisor.
@@ -949,12 +948,7 @@ template <typename T, std::uint8_t FRAC_BITS, typename SaturationT>
 constexpr FixedPoint<T, FRAC_BITS, SaturationT> fmod(const FixedPoint<T, FRAC_BITS, SaturationT> x,
                                                      const FixedPoint<T, FRAC_BITS, SaturationT> y) noexcept
 {
-  using FixedPoint = FixedPoint<T, FRAC_BITS, SaturationT>;
-
-  assert(y.raw_value() != 0 && "fmod: division by zero");
-
-  const FixedPoint quotient = trunc(x / y);
-  return x - (quotient * y);
+  return x % y;
 }
 
 /// Check if the value is finite.

@@ -587,6 +587,23 @@ TYPED_TEST(UnsignedFixedPointMathTest, fmod)
   EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::fmod(TypeParam(5.5), TypeParam(2.0))), 1.5, 0.01);
 }
 
+TEST(FixedPointRemainder, fmod_does_not_round_the_quotient)
+{
+  using rtw::multiprecision::FixedPoint32;
+  using rtw::multiprecision::FixedPoint32U;
+  using rtw::multiprecision::RAW_VALUE_CONSTRUCT;
+  using rtw::multiprecision::math::fmod;
+
+  constexpr FixedPoint32 divisor{3};
+  constexpr FixedPoint32 dividend{RAW_VALUE_CONSTRUCT, divisor.raw_value() - 1};
+  EXPECT_EQ(fmod(dividend, divisor), dividend);
+  EXPECT_EQ(fmod(-dividend, divisor), -dividend);
+
+  constexpr FixedPoint32U unsigned_divisor{3};
+  constexpr FixedPoint32U unsigned_dividend{RAW_VALUE_CONSTRUCT, unsigned_divisor.raw_value() - 1};
+  EXPECT_EQ(fmod(unsigned_dividend, unsigned_divisor), unsigned_dividend);
+}
+
 TYPED_TEST(SignedFixedPointMathTest, classification)
 {
   const TypeParam value{1.0};

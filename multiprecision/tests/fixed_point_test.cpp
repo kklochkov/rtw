@@ -810,6 +810,32 @@ TEST(FixedPointConversion, widening_is_lossless)
   EXPECT_EQ(wide_one_ulp.raw_value(), static_cast<std::int64_t>(1) << 16);
 }
 
+TEST(FixedPoint32, arithmetic_rounds_half_away_from_zero)
+{
+  using rtw::multiprecision::FixedPoint32;
+  using rtw::multiprecision::FixedPoint32U;
+  using rtw::multiprecision::RAW_VALUE_CONSTRUCT;
+  constexpr FixedPoint32 positive_step{RAW_VALUE_CONSTRUCT, 1};
+  constexpr FixedPoint32 negative_step{RAW_VALUE_CONSTRUCT, -1};
+  constexpr FixedPoint32U unsigned_step{RAW_VALUE_CONSTRUCT, 1};
+  static_assert(positive_step * FixedPoint32{0.5} == positive_step);
+  static_assert(negative_step * FixedPoint32{0.5} == negative_step);
+  static_assert(negative_step * FixedPoint32{0.25} == FixedPoint32{0});
+  static_assert(negative_step * FixedPoint32{0.75} == negative_step);
+  static_assert(unsigned_step * FixedPoint32U{0.5} == unsigned_step);
+  static_assert(positive_step / FixedPoint32{2} == positive_step);
+  static_assert(negative_step / FixedPoint32{2} == negative_step);
+}
+
+TEST(FixedPoint16, min_has_zero_remainder_with_negative_raw_unit)
+{
+  using rtw::multiprecision::FixedPoint16;
+  using rtw::multiprecision::FixedPoint32;
+  using rtw::multiprecision::RAW_VALUE_CONSTRUCT;
+  static_assert(FixedPoint16::min() % FixedPoint16{RAW_VALUE_CONSTRUCT, -1} == FixedPoint16{0});
+  static_assert(FixedPoint32::min() % FixedPoint32{RAW_VALUE_CONSTRUCT, -1} == FixedPoint32{0});
+}
+
 TEST(FixedPointConversion, narrowing_rounds_half_away_from_zero)
 {
   using rtw::multiprecision::FixedPoint16;

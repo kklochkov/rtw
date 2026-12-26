@@ -61,23 +61,18 @@ constexpr T abs(const T value) noexcept
 template <typename T, typename = std::enable_if_t<std::is_integral_v<T> && std::is_unsigned_v<T>>>
 constexpr std::int32_t count_leading_zero(const T value) noexcept
 {
-  // Instead of the loop, compiler (GCC/Clang) intrinsics can be used:
-  // - `__builtin_clz(value)` for 32-bit unsigned integers
-  // - `__builtin_clzll(value)` for 64-bit unsigned integers
-
-  constexpr std::uint32_t WORD_SIZE = sizeof(T) * 8U;
-
-  std::int32_t count = 0U;
-  for (std::uint32_t i = 0U; i < WORD_SIZE; ++i)
+  constexpr std::int32_t WORD_SIZE = sizeof(T) * 8U;
+  auto remaining = value;
+  auto count = WORD_SIZE;
+  for (auto step = WORD_SIZE / 2; step > 0; step /= 2)
   {
-    if ((value >> (WORD_SIZE - 1U - i)) & 1U)
+    if ((remaining >> step) != 0)
     {
-      break;
+      remaining >>= step;
+      count -= step;
     }
-    ++count;
   }
-
-  return count;
+  return count - static_cast<std::int32_t>(remaining != 0);
 }
 
 /// @brief Counts leading zeros across a hi:lo pair (double-width integer).
@@ -90,8 +85,7 @@ constexpr std::int32_t count_leading_zero(const T value) noexcept
 template <typename HiT, typename LoT, typename = std::enable_if_t<std::is_integral_v<HiT> && std::is_unsigned_v<HiT>>>
 constexpr std::int32_t count_leading_zero(const HiT hi, const LoT lo, const std::int32_t hi_bits) noexcept
 {
-  const auto hi_count = count_leading_zero(hi);
-  return hi_count + (static_cast<std::int32_t>(hi_count == hi_bits) * count_leading_zero(lo));
+  return hi != 0 ? count_leading_zero(hi) : hi_bits + count_leading_zero(lo);
 }
 
 /// @brief Rounds a floating-point value to the nearest integer (half away from zero).
@@ -114,15 +108,44 @@ template <typename F, typename = std::enable_if_t<std::is_floating_point_v<F>>>
 constexpr F fmod(const F dividend, const F divisor) noexcept
 {
   assert(divisor != F{0} && "fmod: division by zero");
-  const auto quotient = dividend / divisor;
-  // For values within int64 range, use the cast method for truncation
-  // For larger values, floating-point can't represent fractions anyway
-  if ((quotient >= static_cast<F>(std::numeric_limits<std::int64_t>::min()))
-      && (quotient <= static_cast<F>(std::numeric_limits<std::int64_t>::max())))
+  if (!__builtin_is_constant_evaluated())
   {
-    return dividend - (divisor * static_cast<F>(static_cast<std::int64_t>(quotient)));
+    return std::fmod(dividend, divisor);
   }
-  return dividend - (divisor * quotient);
+
+  const bool negative = dividend < F{0};
+  auto remainder = negative ? -dividend : dividend;
+  const auto modulus = divisor < F{0} ? -divisor : divisor;
+  if (!(remainder <= std::numeric_limits<F>::max()) || !(modulus > F{0}))
+  {
+    return std::numeric_limits<F>::quiet_NaN();
+  }
+  if (remainder < modulus)
+  {
+    return dividend;
+  }
+
+  // Subtract power-of-two multiples of the divisor without forming a rounded quotient.
+  auto scaled = modulus;
+  std::int32_t steps = 0;
+  while (scaled <= remainder / F{2})
+  {
+    scaled *= F{2};
+    ++steps;
+  }
+  for (; steps > 0; --steps)
+  {
+    if (remainder >= scaled)
+    {
+      remainder -= scaled;
+    }
+    scaled /= F{2};
+  }
+  if (remainder >= modulus)
+  {
+    remainder -= modulus;
+  }
+  return negative ? -remainder : remainder;
 }
 
 /// Clamp @p value to [0, 1].

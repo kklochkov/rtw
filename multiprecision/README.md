@@ -18,7 +18,7 @@ A C++17 header-only library providing fixed-point, 128-bit integer, and rational
 |--------|------|-------------|
 | `int128.h` | `Int<T>` | Double-width integer (e.g., `Int<int64_t>` = signed 128-bit). Full arithmetic, shifts, bitwise, comparisons. |
 | `fixed_point.h` | `FixedPoint<T, FRAC_BITS, SaturationT>` | QM.N fixed-point with saturating arithmetic. Configurable precision and saturation type. |
-| `rational.h` | `Rational<T>` | Exact rational number (numerator/denominator in lowest terms, positive denominator). |
+| `rational.h` | `Rational<T, IntermediateT>` | Exact rational number (numerator/denominator in lowest terms, positive denominator). |
 
 ### Type Aliases
 
@@ -107,13 +107,20 @@ static_assert(half + third == Rational32(5, 6));
 |------|-------------------|
 | `FixedPoint` | **Saturates** to min/max. All operators use a wider `SaturationT` intermediate. |
 | `Int128` | **Wraps** (two's complement). Matches native integer semantics. |
-| `Rational` | `from_fraction`, `checked_add`, `checked_subtract`, `checked_multiply`, and `checked_divide` return `stl::Expected` with `RationalError::OVERFLOW` if the reduced result exceeds T's range. Fraction construction and division also report `RationalError::ZERO_DENOMINATOR`. |
+| `Rational` | Checked construction and arithmetic return `RationalError::OVERFLOW` if the reduced result exceeds T's range. Fraction construction and division also report `RationalError::ZERO_DENOMINATOR`. |
 
 The integer fraction constructor and arithmetic operators use preconditions
-for results they cannot represent. If a violation does not terminate execution,
-a failed mutating operation leaves its operand unchanged. Failed fraction
-construction and negation produce zero; use the checked operations when the
-caller needs to handle the error.
+for results they cannot represent. A precondition violation must be treated as
+a caller error; no result is guaranteed if the configured contract mode
+continues execution.
+
+`Rational<T, IntermediateT>` lets callers select the intermediate type.
+`Rational32` uses `int64_t` and `Rational64` uses `Int128`, as before.
+Binary arithmetic requires native signed storage and a signed intermediate
+that can represent the full double-width range. Using a binary operation
+without a suitable intermediate is a compile-time error. For example,
+`Rational<Int128>` still supports construction, comparison, increment, and
+decrement, but not binary arithmetic.
 
 `Rational::from_floating_point` converts the exact binary value of its argument:
 it returns `RationalError::NON_FINITE` for NaN or infinity and
@@ -121,7 +128,6 @@ it returns `RationalError::NON_FINITE` for NaN or infinity and
 `Rational32::from_floating_point(0.1)` returns overflow because the exact
 `double` fraction needs a larger denominator. The floating-point constructor
 uses the same conversion and diagnoses failure as a precondition violation.
-If execution continues, the constructor produces zero.
 
 ## Edge Case Handling
 
@@ -152,3 +158,75 @@ Test coverage includes:
 - Property-based algebraic tests (commutativity, identity, inverse, distributivity)
 - Precision sweeps (sqrt over full FixedPoint8 range, sin/cos over 720 degrees)
 - 100+ `static_assert` compile-time correctness proofs
+
+## Benchmarks
+
+```bash
+for target in int128 rational fixed_point; do
+  bazel run -c opt "//multiprecision/benchmarks:${target}_benchmark" -- \
+    --benchmark_min_time=0.1s --benchmark_repetitions=5 --benchmark_report_aggregates_only=true
+done
+```
+
+The tables show median CPU ns/operation from five interleaved runs per build,
+pinned to the same logical CPU on an Intel Core i9-10900K (x86-64).
+Both builds used `-c opt` and the same benchmark sources and inputs.
+The baseline uses the arithmetic from `ec7895b`.
+
+| `Int128` workload | Baseline | Updated |
+|---|---:|---:|
+| Divide, 1 limb by 1 | 157 | 9.10 |
+| Divide, 2 limbs by a half-limb divisor | 311 | 18.5 |
+| Divide, 2 limbs by a full-limb divisor | 199 | 22.9 |
+| Divide, 2 limbs by 2 | 5.99 | 5.58 |
+| Divide, 2 limbs by 2 with a 32-bit gap | 95.8 | 33.1 |
+| Remainder, 1 limb by 1 | 156 | 8.70 |
+| Remainder, 2 limbs by a half-limb divisor | 309 | 17.9 |
+| Remainder, 2 limbs by a full-limb divisor | 199 | 22.7 |
+| Remainder, 2 limbs by 2 | 5.77 | 5.31 |
+| Remainder, 2 limbs by 2 with a 32-bit gap | 94.2 | 32.9 |
+
+One-limb inputs use native division. With a two-limb dividend, divisors that
+fit in half a limb use half-limb steps; larger one-limb divisors use normalized
+division with two half-limb quotient digits. Two-limb divisors use a single
+subtraction when the quotient is one. Otherwise, a gap of at least 16 bits
+between the operand magnitudes selects quotient estimation from a scaled
+one-limb divisor. Smaller gaps use shift-and-subtract.
+
+To select that cutoff, both algorithms were measured on the same inputs
+with seven interleaved runs per build. Each build was forced to use one
+algorithm for these cases. The estimate first won at the measured 16-bit gap.
+
+| Bit-width gap | Shift-and-subtract divide / remainder | Quotient estimation divide / remainder |
+|---|---:|---:|
+| 8 | 19.5 / 19.3 | 31.0 / 30.8 |
+| 12 | 28.5 / 28.2 | 30.9 / 30.9 |
+| 16 | 38.5 / 38.7 | 31.2 / 30.9 |
+| 20 | 48.8 / 49.1 | 31.0 / 30.9 |
+| 24 | 59.7 / 59.5 | 30.9 / 30.9 |
+| 32 | 81.6 / 82.0 | 31.1 / 31.2 |
+
+| `Rational64` workload | Baseline | Updated |
+|---|---:|---:|
+| Checked add, native / wide operands | 1686 / 297 | 37.6 / 25.7 |
+| Checked add, shared large prime denominator | 2455 | 85.2 |
+| Checked subtract, native / wide operands | 1669 / 296 | 37.2 / 25.6 |
+| Checked multiply, native / wide operands | 1618 / 14.6 | 38.9 / 15.3 |
+| Checked divide, native / wide operands | 1830 / 14.8 | 38.0 / 13.8 |
+| Compare, small / large cross-products | 1.82 / 1.82 | 1.81 / 1.82 |
+
+Native reduction uses `std::gcd` and skips division when the GCD is one.
+Wide reduction uses one Euclidean remainder to handle exact multiples,
+then switches to binary GCD. Addition and subtraction skip cross-products
+when denominators match, and integer multiplication cancels the multiplier
+against the denominator before forming the product. The wide multiply and
+divide cases use inputs that cancel to one; the native cases use varied GCDs.
+
+| Fixed-point workload | Baseline | Updated |
+|---|---:|---:|
+| `FixedPoint16` multiply / divide / remainder | 1.18 / 6.76 / 4.43 | 1.20 / 6.86 / 1.60 |
+| `FixedPoint32` multiply / divide / remainder | 528 / 506 / 37.9 | 2.45 / 23.5 / 3.22 |
+
+Fixed-point multiplication uses shift-based rounding, and `FixedPoint32`
+division benefits from the faster `Int128` divider. Fixed-point `fmod` uses
+the raw remainder, avoiding errors from rounding or saturating a quotient.

@@ -77,7 +77,8 @@ TYPED_TEST(RationalTest, from_floating_point_checks_range_after_reduction)
   EXPECT_EQ(TypeParam::from_floating_point(numerator_limit), rtw::stl::Unexpected{RationalError::OVERFLOW});
   EXPECT_EQ(TypeParam::from_floating_point(std::nextafter(-numerator_limit, -std::numeric_limits<double>::infinity())),
             rtw::stl::Unexpected{RationalError::OVERFLOW});
-  EXPECT_EQ(TypeParam::from_floating_point(smallest_fraction).value(), (TypeParam{1, largest_power_of_two_denominator}));
+  EXPECT_EQ(TypeParam::from_floating_point(smallest_fraction).value(),
+            (TypeParam{1, largest_power_of_two_denominator}));
   EXPECT_EQ(TypeParam::from_floating_point(smallest_fraction / 2), rtw::stl::Unexpected{RationalError::OVERFLOW});
   EXPECT_EQ(TypeParam::from_floating_point(std::numeric_limits<double>::denorm_min()),
             rtw::stl::Unexpected{RationalError::OVERFLOW});
@@ -108,25 +109,89 @@ TEST(RationalFloatingPointTest, preserves_both_words_of_a_wide_numerator)
 {
   using rtw::multiprecision::Int128;
   using rtw::multiprecision::Rational;
-  using WideRational = Rational<Int128>;
+  using WideRational = Rational<Int128, Int128>;
   const auto value = std::ldexp(1.0, 64) + 4096.0;
   const auto negative_limit = -std::ldexp(1.0, std::numeric_limits<Int128>::digits);
 
-  EXPECT_EQ(WideRational::from_floating_point(value).value().numerator(), (Int128{1, 4096}));
-  EXPECT_EQ(WideRational::from_floating_point(-value).value().numerator(), (-Int128{1, 4096}));
+  EXPECT_EQ(WideRational::from_floating_point(value).value().numerator(), (Int128{1, 4'096}));
+  EXPECT_EQ(WideRational::from_floating_point(-value).value().numerator(), (-Int128{1, 4'096}));
   EXPECT_EQ(WideRational::from_floating_point(negative_limit).value().numerator(), std::numeric_limits<Int128>::min());
 }
 
-TEST(RationalFloatingPointTest, constructor_enforces_exact_conversion)
+TEST(RationalWideTest, comparisons_do_not_cross_multiply)
 {
-  using rtw::multiprecision::Rational32;
-#if defined(RTW_CONTRACTS_IGNORE) || defined(RTW_CONTRACTS_OBSERVE)
-  EXPECT_EQ(Rational32{0.1}, Rational32{0});
-  EXPECT_EQ(Rational32{std::numeric_limits<double>::infinity()}, Rational32{0});
-#else
-  EXPECT_DEATH((void)Rational32{0.1}, ".*");
-  EXPECT_DEATH((void)Rational32{std::numeric_limits<double>::infinity()}, ".*");
-#endif
+  using rtw::multiprecision::Int128;
+  using WideRational = rtw::multiprecision::Rational<Int128, Int128>;
+  const WideRational large{Int128{1, 0}, Int128{1}};
+  const WideRational small{Int128{1}, Int128{1, 0}};
+  EXPECT_TRUE(small < large);
+  EXPECT_FALSE(large < small);
+  EXPECT_TRUE((WideRational{Int128{1, 1}, Int128{1, 0}} > WideRational{Int128{1, 2}, Int128{1, 1}}));
+  EXPECT_TRUE((WideRational{-Int128{1, 0}, Int128{1}} < WideRational{-Int128{1}, Int128{1, 0}}));
+}
+
+TEST(RationalWideTest, increment_and_decrement_need_no_wider_intermediate)
+{
+  using rtw::multiprecision::Int128;
+  using WideRational = rtw::multiprecision::Rational<Int128, Int128>;
+  const auto max = Int128::max();
+  const auto min = Int128::min();
+  WideRational high{max - 2, 2};
+  WideRational low{min + 3, 3};
+  EXPECT_EQ((++high), (WideRational{max, 2}));
+  EXPECT_EQ((--low), (WideRational{min, 3}));
+}
+
+TEST(RationalIntermediateTest, explicit_backend_works_with_math_and_formatting)
+{
+  using rtw::multiprecision::Rational;
+  using rtw::multiprecision::math::pow;
+  using SmallRational = Rational<std::int16_t, std::int32_t>;
+  constexpr SmallRational fraction{2, 3};
+  constexpr auto square = pow(fraction, 2);
+  static_assert(square == SmallRational{4, 9});
+  EXPECT_EQ(fmt::format("{}", square), "4/9");
+}
+
+TEST(RationalIntermediateTest, addition_reduces_wide_products_with_a_shared_denominator)
+{
+  using rtw::multiprecision::Rational64;
+  constexpr std::int64_t DENOMINATOR = (std::int64_t{1} << 61U) - 1;
+  constexpr Rational64 lhs{DENOMINATOR - 2, DENOMINATOR};
+  constexpr Rational64 rhs{DENOMINATOR - 3, DENOMINATOR};
+  static_assert(lhs.checked_add(rhs).value() == Rational64{2 * DENOMINATOR - 5, DENOMINATOR});
+  static_assert(lhs.checked_subtract(rhs).value() == Rational64{1, DENOMINATOR});
+  static_assert(lhs.checked_subtract(lhs).value() == Rational64{0});
+}
+
+TEST(RationalIntermediateTest, integer_scaling_cancels_before_checking_range)
+{
+  using rtw::multiprecision::Rational64;
+  using rtw::multiprecision::RationalError;
+  constexpr auto MIN = std::numeric_limits<std::int64_t>::min();
+  constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
+  constexpr Rational64 half{1, 2};
+  constexpr Rational64 min{MIN};
+  constexpr Rational64 frequency_period{1'001, 60'000};
+  static_assert(half.checked_multiply(min).value() == Rational64{MIN / 2});
+  static_assert(min.checked_multiply(half).value() == Rational64{MIN / 2});
+  static_assert(Rational64{MAX, 2}.checked_multiply(Rational64{2}).value() == Rational64{MAX});
+  static_assert(frequency_period.checked_multiply(Rational64{60'000}).value() == Rational64{1'001});
+  static_assert(frequency_period.checked_multiply(Rational64{0}).value() == Rational64{0});
+  static_assert(min.checked_multiply(Rational64{-1}).error() == RationalError::OVERFLOW);
+}
+
+TEST(RationalIntermediateTest, reduction_handles_both_sides_of_the_storage_limit)
+{
+  using rtw::multiprecision::Rational64;
+  using rtw::multiprecision::RationalError;
+  constexpr auto max = std::numeric_limits<std::int64_t>::max();
+  constexpr auto min = std::numeric_limits<std::int64_t>::min();
+  constexpr Rational64 half{1, 2};
+  static_assert(half.checked_add(half).value() == Rational64{1});
+  static_assert(Rational64{max, 2}.checked_add(Rational64{max, 2}).value() == Rational64{max});
+  static_assert(Rational64{min}.checked_divide(Rational64{-2}).value() == Rational64{-(min / 2)});
+  static_assert(Rational64{max}.checked_multiply(Rational64{2}).error() == RationalError::OVERFLOW);
 }
 
 TYPED_TEST(RationalTest, to_floating_point)
@@ -250,24 +315,6 @@ TYPED_TEST(RationalTest, checked_division_distinguishes_zero_from_overflow)
   static_assert(minimum.checked_divide(TypeParam{-1}).error() == RationalError::OVERFLOW);
   static_assert(minimum.checked_divide(minimum).value() == one);
 }
-
-#if defined(RTW_CONTRACTS_IGNORE) || defined(RTW_CONTRACTS_OBSERVE)
-TEST(RationalContractModeTest, rejected_operations_leave_valid_values)
-{
-  using rtw::multiprecision::Rational64;
-  constexpr auto MIN = std::numeric_limits<std::int64_t>::min();
-  constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
-  Rational64 low{MIN};
-  Rational64 high{MAX};
-
-  EXPECT_EQ(--low, Rational64{MIN});
-  EXPECT_EQ(++high, Rational64{MAX});
-  EXPECT_EQ(high += Rational64{1}, Rational64{MAX});
-  EXPECT_EQ(low /= Rational64{0}, Rational64{MIN});
-  EXPECT_EQ(-low, Rational64{0});
-  EXPECT_EQ((Rational64{1, 0}), Rational64{0});
-}
-#endif
 
 TYPED_TEST(RationalTest, subtract)
 {
@@ -477,6 +524,9 @@ TYPED_TEST(RationalTest, round)
   EXPECT_EQ(rtw::multiprecision::math::round(TypeParam(5)), TypeParam(5));
   EXPECT_EQ(rtw::multiprecision::math::round(TypeParam(-5)), TypeParam(-5));
   EXPECT_EQ(rtw::multiprecision::math::round(TypeParam(0)), TypeParam(0));
+  using T = decltype(TypeParam(0).numerator());
+  const auto MAX = std::numeric_limits<T>::max();
+  EXPECT_EQ(rtw::multiprecision::math::round(TypeParam(MAX, 2)), TypeParam(MAX / 2 + 1));
 }
 
 TYPED_TEST(RationalTest, trunc)
@@ -496,6 +546,7 @@ TYPED_TEST(RationalTest, pow)
   EXPECT_EQ(rtw::multiprecision::math::pow(TypeParam(0), 0), TypeParam(1)); // 0^0 = 1 by convention
 
   EXPECT_EQ(rtw::multiprecision::math::pow(TypeParam(2, 3), 1), TypeParam(2, 3));
+  EXPECT_EQ(rtw::multiprecision::math::pow(TypeParam(50'000), 1), TypeParam(50'000));
 
   EXPECT_EQ(rtw::multiprecision::math::pow(TypeParam(2, 3), 2), TypeParam(4, 9));  // (2/3)^2 = 4/9
   EXPECT_EQ(rtw::multiprecision::math::pow(TypeParam(2, 3), 3), TypeParam(8, 27)); // (2/3)^3 = 8/27
