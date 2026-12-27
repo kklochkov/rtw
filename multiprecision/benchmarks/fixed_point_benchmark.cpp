@@ -1,4 +1,5 @@
 #include "multiprecision/fixed_point.h"
+#include "stl/utility.h"
 
 #include <benchmark/benchmark.h>
 
@@ -17,31 +18,32 @@ namespace
 
 using rtw::multiprecision::FixedPoint16;
 using rtw::multiprecision::FixedPoint32;
+using rtw::stl::at_unsafe;
 
 constexpr std::size_t COUNT = 256U;
 
 /// Deterministic spread of values in roughly [-8, 8), generated with a small LCG so the benchmark is
 /// reproducible and independent of <random>.
-template <typename Fp>
-std::array<Fp, COUNT> make_values(const std::uint64_t seed)
+template <typename FpT>
+std::array<FpT, COUNT> make_values(const std::uint64_t seed)
 {
-  std::array<Fp, COUNT> values{};
+  std::array<FpT, COUNT> values{};
   std::uint64_t s = seed;
   for (auto& value : values)
   {
     s = (s * 6'364'136'223'846'793'005ULL) + 1'442'695'040'888'963'407ULL;
     const auto unit = static_cast<double>(s >> 11U) / static_cast<double>(std::uint64_t{1} << 53U); // [0, 1)
-    value = Fp{(unit - 0.5) * 16.0};
+    value = FpT{(unit - 0.5) * 16.0};
   }
   return values;
 }
 
 /// Deterministic divisors with magnitude in roughly [1, 9) and mixed sign, so division is always defined
 /// (no zero divisor) while still exercising both the same-sign and mixed-sign rounding paths.
-template <typename Fp>
-std::array<Fp, COUNT> make_divisors(const std::uint64_t seed)
+template <typename FpT>
+std::array<FpT, COUNT> make_divisors(const std::uint64_t seed)
 {
-  std::array<Fp, COUNT> values{};
+  std::array<FpT, COUNT> values{};
   std::uint64_t s = seed;
   for (auto& value : values)
   {
@@ -49,81 +51,81 @@ std::array<Fp, COUNT> make_divisors(const std::uint64_t seed)
     const auto unit = static_cast<double>(s >> 11U) / static_cast<double>(std::uint64_t{1} << 53U); // [0, 1)
     const double magnitude = 1.0 + (unit * 8.0);                                                    // [1, 9)
     const double sign = ((s >> 10U) & 1U) != 0U ? -1.0 : 1.0;
-    value = Fp{magnitude * sign};
+    value = FpT{magnitude * sign};
   }
   return values;
 }
 
-template <typename Fp>
+template <typename FpT>
 void bm_add(benchmark::State& state)
 {
-  const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_values<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
+  const auto lhs = make_values<FpT>(0x12'34'56'78'9a'bc'de'f0ULL);
+  const auto rhs = make_values<FpT>(0x0f'ed'cb'a9'87'65'43'21ULL);
   while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
-      auto result = lhs[i] + rhs[i];
+      auto result = at_unsafe(lhs, i) + at_unsafe(rhs, i);
       benchmark::DoNotOptimize(result);
     }
   }
 }
 
-template <typename Fp>
+template <typename FpT>
 void bm_sub(benchmark::State& state)
 {
-  const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_values<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
+  const auto lhs = make_values<FpT>(0x12'34'56'78'9a'bc'de'f0ULL);
+  const auto rhs = make_values<FpT>(0x0f'ed'cb'a9'87'65'43'21ULL);
   while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
-      auto result = lhs[i] - rhs[i];
+      auto result = at_unsafe(lhs, i) - at_unsafe(rhs, i);
       benchmark::DoNotOptimize(result);
     }
   }
 }
 
-template <typename Fp>
+template <typename FpT>
 void bm_mul(benchmark::State& state)
 {
-  const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_values<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
+  const auto lhs = make_values<FpT>(0x12'34'56'78'9a'bc'de'f0ULL);
+  const auto rhs = make_values<FpT>(0x0f'ed'cb'a9'87'65'43'21ULL);
   while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
-      auto result = lhs[i] * rhs[i];
+      auto result = at_unsafe(lhs, i) * at_unsafe(rhs, i);
       benchmark::DoNotOptimize(result);
     }
   }
 }
 
-template <typename Fp>
+template <typename FpT>
 void bm_div(benchmark::State& state)
 {
-  const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_divisors<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
+  const auto lhs = make_values<FpT>(0x12'34'56'78'9a'bc'de'f0ULL);
+  const auto rhs = make_divisors<FpT>(0x0f'ed'cb'a9'87'65'43'21ULL);
   while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
-      auto result = lhs[i] / rhs[i];
+      auto result = at_unsafe(lhs, i) / at_unsafe(rhs, i);
       benchmark::DoNotOptimize(result);
     }
   }
 }
 
-template <typename Fp>
+template <typename FpT>
 void bm_mod(benchmark::State& state)
 {
-  const auto lhs = make_values<Fp>(0x12'34'56'78'9a'bc'de'f0ULL);
-  const auto rhs = make_divisors<Fp>(0x0f'ed'cb'a9'87'65'43'21ULL);
+  const auto lhs = make_values<FpT>(0x12'34'56'78'9a'bc'de'f0ULL);
+  const auto rhs = make_divisors<FpT>(0x0f'ed'cb'a9'87'65'43'21ULL);
   while (state.KeepRunningBatch(COUNT))
   {
     for (std::size_t i = 0U; i < COUNT; ++i)
     {
-      auto result = lhs[i] % rhs[i];
+      auto result = at_unsafe(lhs, i) % at_unsafe(rhs, i);
       benchmark::DoNotOptimize(result);
     }
   }

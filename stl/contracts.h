@@ -64,10 +64,23 @@ struct ContractViolationHandler
 };
 
 template <>
+struct ContractViolationHandler<EvaluationSemantic::ENFORCE>
+{
+  [[noreturn]] static void handle_violation(const DetectionMode detection_mode, const char* comment,
+                                            const AssertionKind assertion_kind,
+                                            const SourceLocation source_location) noexcept
+  {
+    handle_contract_violation(EvaluationSemantic::ENFORCE, detection_mode, comment, assertion_kind, source_location);
+    std::terminate();
+  }
+};
+
+template <>
 struct ContractViolationHandler<EvaluationSemantic::QUICK_ENFORCE>
 {
-  static void handle_violation(const DetectionMode detection_mode, const char* comment,
-                               const AssertionKind assertion_kind, const SourceLocation source_location) noexcept
+  [[noreturn]] static void handle_violation(const DetectionMode detection_mode, const char* comment,
+                                            const AssertionKind assertion_kind,
+                                            const SourceLocation source_location) noexcept
   {
     std::ignore = detection_mode;
     std::ignore = comment;
@@ -128,9 +141,6 @@ constexpr EvaluationSemantic current_semantic() noexcept
   return EvaluationSemantic::ENFORCE;
 #endif
 }
-
-void handle_contract_violation(const ContractViolation& violation) noexcept;
-void invoke_default_contract_violation_handler(const ContractViolation& violation) noexcept;
 
 namespace details
 {

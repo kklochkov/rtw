@@ -465,7 +465,7 @@ private:
   template <typename U = T, typename = std::enable_if_t<std::is_unsigned_v<U>>>
   constexpr static DivResult<U> div_unsigned(const Int<U> dividend, const Int<U> divisor) noexcept
   {
-    RTW_PRE_UNSAFE((divisor.hi() != 0U || divisor.lo() != 0U), "Division by zero");
+    RTW_PRE_UNSAFE((divisor.hi() != 0U) || (divisor.lo() != 0U), "Division by zero");
 
     if (dividend < divisor)
     {
