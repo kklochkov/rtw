@@ -2,11 +2,12 @@
 
 #include <gtest/gtest.h>
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(ContractsUnsafeTest, follows_build_mode)
 {
 #ifdef NDEBUG
   int evaluations = 0;
-  [[maybe_unused]] const auto comment = [&]()
+  [[maybe_unused]] const auto comment = [&]
   {
     ++evaluations;
     return "unsafe check";

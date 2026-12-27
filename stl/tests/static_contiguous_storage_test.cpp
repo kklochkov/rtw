@@ -1,4 +1,5 @@
 #include "stl/static_contiguous_storage.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -44,6 +45,7 @@ TEST(StaticContiguousStorageTest, constructor)
   EXPECT_DEATH(StaticContiguousStorage{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticContiguousStorageTest, construct)
 {
   StaticContiguousStorage storage{10U};
@@ -61,7 +63,7 @@ TEST(StaticContiguousStorageTest, construct)
     const Struct s{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
     storage.construct_at(i, static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                          static_cast<std::uint8_t>(i + 1U));
-    EXPECT_EQ(storage[i], s);
+    EXPECT_EQ(rtw::stl::at_unsafe(storage, i), s);
   }
 
   for (std::size_t i = 0U; i < storage.capacity(); ++i)
@@ -89,7 +91,7 @@ TEST(StaticContiguousStorageTest, construct)
   {
     auto& s = storage.construct_for_overwrite_at(i);
     s = Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
-    EXPECT_EQ(storage[i], s);
+    EXPECT_EQ(rtw::stl::at_unsafe(storage, i), s);
   }
 
   for (std::size_t i = 0U; i < storage.capacity(); ++i)
@@ -101,6 +103,7 @@ TEST(StaticContiguousStorageTest, construct)
   EXPECT_FALSE(storage.empty());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticContiguousStorageTest, destruct)
 {
   StaticContiguousStorage storage{10U};
@@ -113,7 +116,7 @@ TEST(StaticContiguousStorageTest, destruct)
     const Struct s{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
     storage.construct_at(i, static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                          static_cast<std::uint8_t>(i + 1U));
-    EXPECT_EQ(storage[i], s);
+    EXPECT_EQ(rtw::stl::at_unsafe(storage, i), s);
   }
 
   for (std::size_t i = 0U; i < storage.capacity(); ++i)
@@ -155,6 +158,7 @@ TEST(StaticContiguousStorageTest, destruct)
   }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticContiguousStorageTest, iterators)
 {
   StaticContiguousStorage storage{10U};
@@ -167,23 +171,24 @@ TEST(StaticContiguousStorageTest, iterators)
   {
     storage.construct_at(i, static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                          static_cast<std::uint8_t>(i + 1U));
-    expected[i].construct(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                          static_cast<std::uint8_t>(i + 1U));
+    rtw::stl::at_unsafe(expected, i)
+        .construct(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U));
   }
 
   std::size_t index = 0U;
   for (const auto& value : storage)
   {
-    EXPECT_EQ(&value, &storage[index]);
-    EXPECT_EQ(value, storage[index]);
+    EXPECT_EQ(&value, &rtw::stl::at_unsafe(storage, index));
+    EXPECT_EQ(value, rtw::stl::at_unsafe(storage, index));
     ++index;
   }
 
-  EXPECT_EQ(*(storage.begin() + 1U), storage[1U]);
-  EXPECT_EQ(&*(storage.begin() + 1U), &storage[1U]);
-  EXPECT_EQ(*(storage.begin() + 1U), *expected[1U]);
+  EXPECT_EQ(*(storage.begin() + 1U), rtw::stl::at_unsafe(storage, 1U));
+  EXPECT_EQ(&*(storage.begin() + 1U), &rtw::stl::at_unsafe(storage, 1U));
+  EXPECT_EQ(*(storage.begin() + 1U), *rtw::stl::at_unsafe(expected, 1U));
 
   EXPECT_TRUE(rtw::stl::is_memory_contiguous(expected.begin(), expected.end()));
+  EXPECT_FALSE(rtw::stl::is_memory_contiguous(expected.rbegin(), expected.rend()));
   EXPECT_TRUE(rtw::stl::is_memory_contiguous(storage.begin(), storage.end()));
 }
 
@@ -199,8 +204,8 @@ TEST(StaticContiguousStorageTest, reverse_iterator)
   {
     storage.construct_at(i, static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                          static_cast<std::uint8_t>(i + 1U));
-    expected[i].construct(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                          static_cast<std::uint8_t>(i + 1U));
+    rtw::stl::at_unsafe(expected, i)
+        .construct(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U));
   }
 
   std::reverse(expected.begin(), expected.end());
@@ -208,7 +213,7 @@ TEST(StaticContiguousStorageTest, reverse_iterator)
 
   for (std::size_t i = 0U; i < storage.used_slots(); ++i)
   {
-    EXPECT_EQ(storage[i], *expected[i]);
+    EXPECT_EQ(rtw::stl::at_unsafe(storage, i), *rtw::stl::at_unsafe(expected, i));
   }
 
   std::reverse(expected.rbegin(), expected.rend());
@@ -216,6 +221,6 @@ TEST(StaticContiguousStorageTest, reverse_iterator)
 
   for (std::size_t i = 0U; i < storage.used_slots(); ++i)
   {
-    EXPECT_EQ(storage[i], *expected[i]);
+    EXPECT_EQ(rtw::stl::at_unsafe(storage, i), *rtw::stl::at_unsafe(expected, i));
   }
 }

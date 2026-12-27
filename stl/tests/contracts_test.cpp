@@ -12,32 +12,37 @@ TEST(ContractsEnforceTest, current_semantic)
   EXPECT_EQ(rtw::stl::contracts::current_semantic(), rtw::stl::contracts::EvaluationSemantic::ENFORCE);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(ContractsEnforceTest, simple)
 {
   const auto location = rtw::stl::SourceLocation::current();
   const std::string file_name(location.file_name());
 
   EXPECT_NO_FATAL_FAILURE(RTW_PRE(true, "This precondition should pass"));
-  EXPECT_DEATH(RTW_PRE(false), ::testing::ContainsRegex(fmt::format("  Source: {}:{}", file_name, 21)));
+  const auto pre_line = __LINE__ + 1;
+  EXPECT_DEATH(RTW_PRE(false), ::testing::ContainsRegex(fmt::format("  Source: {}:{}", file_name, pre_line)));
   EXPECT_DEATH(RTW_PRE(false, "This precondition should fail"),
                ::testing::StartsWith("Contract violation detected:\n"));
 
   EXPECT_NO_FATAL_FAILURE(RTW_ASSERT(true, "This precondition should pass"));
-  EXPECT_DEATH(RTW_PRE(false), ::testing::ContainsRegex(fmt::format("  Source: {}:{}", file_name, 26)));
+  const auto assert_line = __LINE__ + 1;
+  EXPECT_DEATH(RTW_ASSERT(false), ::testing::ContainsRegex(fmt::format("  Source: {}:{}", file_name, assert_line)));
   EXPECT_DEATH(RTW_ASSERT(false, "This precondition should fail"),
                ::testing::StartsWith("Contract violation detected:\n"));
 
   EXPECT_NO_FATAL_FAILURE(RTW_POST(true, "This precondition should pass"));
-  EXPECT_DEATH(RTW_PRE(false), ::testing::ContainsRegex(fmt::format("  Source: {}:{}", file_name, 31)));
+  const auto post_line = __LINE__ + 1;
+  EXPECT_DEATH(RTW_POST(false), ::testing::ContainsRegex(fmt::format("  Source: {}:{}", file_name, post_line)));
   EXPECT_DEATH(RTW_POST(false, "This precondition should fail"),
                ::testing::StartsWith("Contract violation detected:\n"));
 
   std::int32_t value = 10;
-  EXPECT_NO_FATAL_FAILURE(RTW_PRE(value = 20, "This precondition should pass"));
+  const auto assign = [&value](const std::int32_t new_value) { return value = new_value; };
+  EXPECT_NO_FATAL_FAILURE(RTW_PRE(assign(20), "This precondition should pass"));
   EXPECT_EQ(value, 20);
-  EXPECT_NO_FATAL_FAILURE(RTW_ASSERT(value = 30, "This precondition should fail"));
+  EXPECT_NO_FATAL_FAILURE(RTW_ASSERT(assign(30), "This precondition should fail"));
   EXPECT_EQ(value, 30);
-  EXPECT_NO_FATAL_FAILURE(RTW_POST(value = 40, "This postcondition should pass"));
+  EXPECT_NO_FATAL_FAILURE(RTW_POST(assign(40), "This postcondition should pass"));
   EXPECT_EQ(value, 40);
 }
 
@@ -73,6 +78,7 @@ TEST(ContractsEnforceTest, function_with_contracts)
   EXPECT_DEATH(function_with_contracts(50), ::testing::StartsWith("Contract violation detected:\n"));
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(ContractsEnforceTest, function_throws_exception)
 {
   EXPECT_NO_FATAL_FAILURE(RTW_PRE(function_throws_exception(10) < 100, "Value must be less than 100"));
@@ -87,6 +93,10 @@ struct NoncopyablePredicate
 {
   constexpr NoncopyablePredicate() noexcept = default;
   NoncopyablePredicate(const NoncopyablePredicate&) = delete;
+  NoncopyablePredicate(NoncopyablePredicate&&) = delete;
+  NoncopyablePredicate& operator=(const NoncopyablePredicate&) = delete;
+  NoncopyablePredicate& operator=(NoncopyablePredicate&&) = delete;
+  ~NoncopyablePredicate() = default;
   constexpr explicit operator bool() const noexcept { return true; }
   constexpr bool operator!() const noexcept { return true; }
 };
@@ -107,18 +117,19 @@ static_assert([]() constexpr
   return true;
 }());
 
-static_assert([]() constexpr
-{
-  enum class Status
-  {
-    READY,
-    FAILED,
-  };
-  constexpr auto STATUS = Status::READY;
-  // RTW_PRE(STATUS) would not compile: scoped enums aren't Boolean conditions.
-  RTW_PRE(STATUS == Status::READY);
-  return true;
-}());
+static_assert(
+    []() constexpr
+    {
+      enum class Status : std::uint8_t
+      {
+        READY,
+        FAILED,
+      };
+      constexpr auto STATUS = Status::READY;
+      // RTW_PRE(STATUS) would not compile: scoped enums aren't Boolean conditions.
+      RTW_PRE(STATUS == Status::READY);
+      return true;
+    }());
 
 constexpr int check_contracts(const bool valid)
 {
@@ -130,13 +141,13 @@ constexpr int check_contracts(const bool valid)
 }
 
 template <bool VALID, int = check_contracts(VALID)>
-constexpr bool can_check_contracts(int)
+constexpr bool can_check_contracts(int /*priority*/)
 {
   return true;
 }
 
 template <bool>
-constexpr bool can_check_contracts(...)
+constexpr bool can_check_contracts(double /*priority*/)
 {
   return false;
 }

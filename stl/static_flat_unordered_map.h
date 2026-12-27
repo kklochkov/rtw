@@ -98,9 +98,9 @@ public:
         continue;
       }
 
-      if (key_equal_(keys_storage_[index], key))
+      if (key_equal_(at_unsafe(keys_storage_, index), key))
       {
-        values_storage_[index] = details::make_storage_value<T>(std::forward<ArgsT>(args)...);
+        at_unsafe(values_storage_, index) = details::make_storage_value<T>(std::forward<ArgsT>(args)...);
         return true;
       }
     }

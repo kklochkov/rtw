@@ -160,6 +160,7 @@ struct Data<ValueT, ErrorT, true>
   union
   {
     std::uint8_t empty;
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members): Preserve the payload's const qualification.
     ValueT value;
     ErrorT error;
   };
@@ -273,6 +274,8 @@ struct Storage : BaseT
     return construct<KIND>(std::forward<ArgsT>(args)...);
   }
 
+  // Storage manages the active member explicitly so Expected retains triviality where possible.
+  // NOLINTBEGIN(cppcoreguidelines-pro-type-union-access)
   template <DataSlotKind KIND, typename U>
   void assign(U&& incoming) noexcept
   {
@@ -334,7 +337,8 @@ private:
   {
     // The address is raw storage at this point, even when the new payload is cv-qualified.
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
-    void* address = const_cast<std::remove_cv_t<SlotT<KIND>>*>(slot_address<KIND>());
+    auto* slot_pointer = const_cast<std::remove_cv_t<SlotT<KIND>>*>(slot_address<KIND>());
+    auto* address = static_cast<void*>(slot_pointer);
     // NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
     auto* slot = ::new (address) SlotT<KIND>(std::forward<ArgsT>(args)...);
     this->has_value = KIND == DataSlotKind::VALUE;
@@ -353,6 +357,7 @@ private:
       construct<DataSlotKind::ERROR>(std::forward<U>(rhs).error);
     }
   }
+  // NOLINTEND(cppcoreguidelines-pro-type-union-access)
 
   template <typename U>
   void assign_from(U&& rhs) noexcept

@@ -1,4 +1,5 @@
 #include "stl/graph.h"
+#include "stl/utility.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -16,7 +17,7 @@ struct EdgeAttributes : rtw::stl::graph::WeightedDirectedEdgeAttributes
   char label{};
 };
 
-using DirectedGraph = rtw::stl::graph::DirectedGraph;
+using rtw::stl::graph::DirectedGraph;
 using DirectedGraphWithAttributes = rtw::stl::graph::GenericDirectedGraph<VertexAttributes, EdgeAttributes>;
 
 } // namespace
@@ -31,6 +32,7 @@ TEST(GraphTest, constructor)
   EXPECT_DEATH(DirectedGraph{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(GraphTest, add_vertex)
 {
   DirectedGraph graph{5U};
@@ -66,12 +68,12 @@ TEST(GraphTest, add_edge)
 
   const auto& edges_v0 = graph.get_edges(v0);
   EXPECT_EQ(edges_v0.size(), 2U);
-  EXPECT_EQ(edges_v0[0U].to, v1);
-  EXPECT_EQ(edges_v0[1U].to, v2);
+  EXPECT_EQ(rtw::stl::at_unsafe(edges_v0, 0U).to, v1);
+  EXPECT_EQ(rtw::stl::at_unsafe(edges_v0, 1U).to, v2);
 
   const auto& edges_v1 = graph.get_edges(v1);
   EXPECT_EQ(edges_v1.size(), 1U);
-  EXPECT_EQ(edges_v1[0U].to, v2);
+  EXPECT_EQ(rtw::stl::at_unsafe(edges_v1, 0U).to, v2);
 
   const auto& edges_v2 = graph.get_edges(v2);
   EXPECT_TRUE(edges_v2.empty());
@@ -86,16 +88,17 @@ TEST(GraphTest, fill_graph_with_attributes)
 
   graph.add_edge(v0, v1, 1.5F, 'a');
 
-  EXPECT_EQ(graph[v0].label, 'A');
-  EXPECT_EQ(graph[v1].label, 'B');
+  EXPECT_EQ(rtw::stl::at_unsafe(graph, v0).label, 'A');
+  EXPECT_EQ(rtw::stl::at_unsafe(graph, v1).label, 'B');
 
   const auto& edges_v0 = graph.get_edges(v0);
   EXPECT_EQ(edges_v0.size(), 1U);
-  EXPECT_EQ(edges_v0[0U].to, v1);
-  EXPECT_EQ(edges_v0[0U].weight, 1.5);
-  EXPECT_EQ(edges_v0[0U].label, 'a');
+  EXPECT_EQ(rtw::stl::at_unsafe(edges_v0, 0U).to, v1);
+  EXPECT_EQ(rtw::stl::at_unsafe(edges_v0, 0U).weight, 1.5);
+  EXPECT_EQ(rtw::stl::at_unsafe(edges_v0, 0U).label, 'a');
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(GraphTest, has_cycle)
 {
   {
@@ -153,37 +156,39 @@ TEST(GraphTest, has_cycle)
       for (const auto& edge : graph.get_edges(u))
       {
         EXPECT_TRUE((edge.to == v) || (edge.to == x));
-        EXPECT_TRUE(graph[edge.to].label == 'v' || graph[edge.to].label == 'x');
+        EXPECT_TRUE(rtw::stl::at_unsafe(graph, edge.to).label == 'v'
+                    || rtw::stl::at_unsafe(graph, edge.to).label == 'x');
       }
 
       for (const auto& edge : graph.get_edges(v))
       {
         EXPECT_EQ(edge.to, y);
-        EXPECT_EQ(graph[edge.to].label, 'y');
+        EXPECT_EQ(rtw::stl::at_unsafe(graph, edge.to).label, 'y');
       }
 
       for (const auto& edge : graph.get_edges(x))
       {
         EXPECT_EQ(edge.to, v);
-        EXPECT_EQ(graph[edge.to].label, 'v');
+        EXPECT_EQ(rtw::stl::at_unsafe(graph, edge.to).label, 'v');
       }
 
       for (const auto& edge : graph.get_edges(y))
       {
         EXPECT_EQ(edge.to, x);
-        EXPECT_EQ(graph[edge.to].label, 'x');
+        EXPECT_EQ(rtw::stl::at_unsafe(graph, edge.to).label, 'x');
       }
 
       for (const auto& edge : graph.get_edges(w))
       {
         EXPECT_TRUE((edge.to == y) || (edge.to == z));
-        EXPECT_TRUE(graph[edge.to].label == 'y' || graph[edge.to].label == 'z');
+        EXPECT_TRUE(rtw::stl::at_unsafe(graph, edge.to).label == 'y'
+                    || rtw::stl::at_unsafe(graph, edge.to).label == 'z');
       }
 
       for (const auto& edge : graph.get_edges(z))
       {
         EXPECT_EQ(edge.to, z);
-        EXPECT_EQ(graph[edge.to].label, 'z');
+        EXPECT_EQ(rtw::stl::at_unsafe(graph, edge.to).label, 'z');
       }
     }
 

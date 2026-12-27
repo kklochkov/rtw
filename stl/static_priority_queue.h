@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stl/static_contiguous_storage.h"
+#include "stl/utility.h"
 
 #include <functional>
 
@@ -52,7 +53,7 @@ public:
     assert(size() < capacity());
     storage_.construct_at(size(), std::forward<ArgsT>(args)...);
     const auto index = push_heap(size() - 1U);
-    return storage_[index];
+    return at_unsafe(storage_, index);
   }
 
   /// @brief Pushes @p value into the priority queue.
@@ -68,7 +69,7 @@ public:
   /// @pre !empty()
   constexpr void pop(T& value) noexcept
   {
-    value = storage_[0U];
+    value = at_unsafe(storage_, 0U);
     pop();
   }
 
@@ -77,7 +78,7 @@ public:
   constexpr void pop() noexcept
   {
     assert(!empty());
-    storage_[0U] = std::move(storage_[size() - 1U]);
+    at_unsafe(storage_, 0U) = std::move(at_unsafe(storage_, size() - 1U));
     storage_.destruct_at(size() - 1U);
     pop_heap(0U);
   }
@@ -87,7 +88,7 @@ public:
   constexpr reference top() noexcept
   {
     assert(!empty());
-    return storage_[0U];
+    return at_unsafe(storage_, 0U);
   }
 
   /// @brief Returns a const reference to the top (highest-priority) element.
@@ -95,7 +96,7 @@ public:
   constexpr const_reference top() const noexcept
   {
     assert(!empty());
-    return storage_[0U];
+    return at_unsafe(storage_, 0U);
   }
 
   /// @brief Destroys all elements and sets size to zero.
@@ -108,14 +109,14 @@ private:
 
   constexpr void swap_elements(const size_type a, const size_type b) noexcept
   {
-    auto tmp = std::move(storage_[a]);
-    storage_[a] = std::move(storage_[b]);
-    storage_[b] = std::move(tmp);
+    auto tmp = std::move(at_unsafe(storage_, a));
+    at_unsafe(storage_, a) = std::move(at_unsafe(storage_, b));
+    at_unsafe(storage_, b) = std::move(tmp);
   }
 
   constexpr size_type push_heap(size_type index) noexcept
   {
-    while ((index > 0U) && compare_(storage_[get_parent(index)], storage_[index]))
+    while ((index > 0U) && compare_(at_unsafe(storage_, get_parent(index)), at_unsafe(storage_, index)))
     {
       swap_elements(get_parent(index), index);
       index = get_parent(index);
@@ -129,12 +130,12 @@ private:
     const size_type left = get_left(index);
     const size_type right = get_right(index);
 
-    if ((left < size()) && compare_(storage_[next_index], storage_[left]))
+    if ((left < size()) && compare_(at_unsafe(storage_, next_index), at_unsafe(storage_, left)))
     {
       next_index = left;
     }
 
-    if ((right < size()) && compare_(storage_[next_index], storage_[right]))
+    if ((right < size()) && compare_(at_unsafe(storage_, next_index), at_unsafe(storage_, right)))
     {
       next_index = right;
     }

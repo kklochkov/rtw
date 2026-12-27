@@ -22,15 +22,19 @@ constexpr inline bool IS_TRIVIAL_V =
     std::is_standard_layout_v<T> && std::is_trivially_copyable_v<T> && std::is_trivially_destructible_v<T>;
 
 template <typename T, typename... ArgsT>
+// NOLINTNEXTLINE(bugprone-exception-escape): Storage construction terminates if a payload constructor throws.
 constexpr T make_storage_value(ArgsT&&... args) noexcept
 {
   // C++17 aggregates can need braces; other payloads follow ordinary emplace construction.
   if constexpr (std::is_aggregate_v<T> && !std::is_constructible_v<T, ArgsT...>)
   {
+    // Aggregate initialization may convert a forwarded array to a pointer.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
     return T{std::forward<ArgsT>(args)...};
   }
   else
   {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-array-to-pointer-decay): Forward array arguments to constructors.
     return T(std::forward<ArgsT>(args)...);
   }
 }
@@ -448,29 +452,28 @@ private:
 template <typename IteratorT>
 constexpr bool is_memory_contiguous(IteratorT begin, IteratorT end) noexcept
 {
-  bool contiguous = true;
-
-  const auto size = std::distance(begin, end);
-  for (std::ptrdiff_t i = 0; i < size; ++i)
+  if (begin == end)
   {
-    if constexpr (std::is_same_v<typename IteratorT::iterator_category, details::StaticContiguousStorageIteratorTag>)
+    return true;
+  }
+  for (auto current = std::next(begin); current != end; ++begin, ++current)
+  {
+    if constexpr (std::is_same_v<typename std::iterator_traits<IteratorT>::iterator_category,
+                                 details::StaticContiguousStorageIteratorTag>)
     {
-      // The special treatment is required, because of the AlignedObjectStorage,
-      // since this class manages wrapped object memory and its lifetime.
-      // So, we would like to check if all AlignedObjectStorage are laid out in the same contiguous memory.
-      const auto* a = &*std::next(begin.get_storage().get_pointer(), i);
-      const auto* b = &*std::next(&*begin.get_storage(), i);
-      contiguous &= a == b;
+      // Check adjacent storage slots; their individual payloads do not form an array.
+      if (std::next(std::addressof(begin.get_storage())) != std::addressof(current.get_storage()))
+      {
+        return false;
+      }
     }
-    else
+    else if (std::next(std::addressof(*begin)) != std::addressof(*current))
     {
-      const auto* a = &*std::next(begin, i);
-      const auto* b = &*std::next(&*begin, i);
-      contiguous &= a == b;
+      return false;
     }
   }
 
-  return contiguous;
+  return true;
 }
 
 } // namespace rtw::stl

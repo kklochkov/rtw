@@ -1,5 +1,7 @@
 #pragma once
 
+#include "stl/utility.h"
+
 #include <cassert>
 #include <iterator>
 #include <type_traits>
@@ -43,7 +45,7 @@ public:
 
   constexpr bool is_constructed() const noexcept { return container_->is_constructed(index_); }
 
-  constexpr reference operator*() const noexcept { return (*container_)[index_]; }
+  constexpr reference operator*() const noexcept { return at_unsafe(*container_, index_); }
   constexpr pointer operator->() const noexcept { return &(*container_)[index_]; }
 
   constexpr storage_type& get_storage() noexcept { return container_->get_derived().get_storage(index_); }

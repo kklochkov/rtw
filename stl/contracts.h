@@ -131,6 +131,7 @@ private:
 constexpr EvaluationSemantic current_semantic() noexcept
 {
 #ifdef RTW_CONTRACTS_IGNORE
+// NOLINTNEXTLINE(clang-diagnostic-#pragma-messages): Report the explicitly selected ignore mode.
 #pragma message("Contracts are ignored. Violations will not be detected or reported.")
   return EvaluationSemantic::IGNORE;
 #elif defined(RTW_CONTRACTS_OBSERVE)
@@ -174,6 +175,7 @@ void check_predicate_runtime(const PredicateT& predicate, const char* comment, c
 } // namespace details
 
 template <typename PredicateT>
+// NOLINTNEXTLINE(bugprone-exception-escape): Runtime predicate exceptions are handled by check_predicate_runtime.
 constexpr void check_predicate(const PredicateT& predicate, const char* comment, const AssertionKind assertion_kind,
                                const SourceLocation source_location) noexcept
 {

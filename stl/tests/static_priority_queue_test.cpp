@@ -37,6 +37,7 @@ TEST(PriorityQueueTest, constructor)
   EXPECT_DEATH(StaticPriorityQueue{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(PriorityQueueTest, push_pop)
 {
   StaticPriorityQueue queue{10U};
@@ -76,6 +77,7 @@ TEST(PriorityQueueTest, push_pop)
   EXPECT_DEATH(queue.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(PriorityQueueTest, emplace_pop)
 {
   StaticPriorityQueue queue{10U};
@@ -114,6 +116,7 @@ TEST(PriorityQueueTest, emplace_pop)
   EXPECT_DEATH(queue.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(PriorityQueueTest, max_queue_additional_tests)
 {
   rtw::stl::StaticPriorityQueue<std::int32_t> queue{10U};
@@ -205,6 +208,7 @@ TEST(PriorityQueueTest, max_queue_additional_tests)
   }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(PriorityQueueTest, min_queue_additional_tests)
 {
   rtw::stl::StaticPriorityQueue<std::int32_t, std::greater<std::int32_t>> queue{10U};

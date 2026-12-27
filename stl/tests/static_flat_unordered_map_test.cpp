@@ -34,6 +34,7 @@ TEST(StaticFlatUnorderedMap, constructor)
   EXPECT_DEATH(StaticFlatUnorderedMap{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticFlatUnorderedMap, emplace_and_operator_brackets)
 {
   {

@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <initializer_list>
 #include <memory>
 #include <type_traits>
@@ -17,6 +18,7 @@ struct Tracked
   explicit Tracked(int& count) noexcept : destructions{&count} {}
   Tracked(const Tracked&) = delete;
   Tracked(Tracked&& other) noexcept : destructions{std::exchange(other.destructions, nullptr)} {}
+  Tracked& operator=(const Tracked&) = delete;
   Tracked& operator=(Tracked&&) = delete;
   ~Tracked()
   {
@@ -48,12 +50,16 @@ static_assert([]() constexpr
 struct ThrowingCopy
 {
   ThrowingCopy() noexcept = default;
-  ThrowingCopy(const ThrowingCopy&) noexcept(false) {}
+  ThrowingCopy(const ThrowingCopy&) noexcept(false) = default;
+  ThrowingCopy(ThrowingCopy&&) = delete;
+  ThrowingCopy& operator=(const ThrowingCopy&) = default;
+  ThrowingCopy& operator=(ThrowingCopy&&) = delete;
+  ~ThrowingCopy() = default;
 };
 
 struct ThrowingCallback
 {
-  int operator()(int) const { return 0; }
+  int operator()(int /*input*/) const { return 0; }
 };
 
 struct ListPreferring
@@ -62,7 +68,11 @@ struct ListPreferring
 
   ListPreferring() noexcept = default;
   ListPreferring(const ListPreferring&) noexcept = default;
-  ListPreferring(std::initializer_list<ListPreferring>) noexcept : value{99} {}
+  ListPreferring(ListPreferring&&) = default;
+  ListPreferring& operator=(const ListPreferring&) = default;
+  ListPreferring& operator=(ListPreferring&&) = default;
+  ~ListPreferring() = default;
+  ListPreferring(std::initializer_list<ListPreferring> /*list*/) noexcept : value{99} {}
 };
 
 struct Immovable
@@ -70,6 +80,9 @@ struct Immovable
   explicit Immovable(int initial) noexcept : value{initial} {}
   Immovable(const Immovable&) = delete;
   Immovable(Immovable&&) = delete;
+  Immovable& operator=(const Immovable&) = delete;
+  Immovable& operator=(Immovable&&) = delete;
+  ~Immovable() = default;
   int value;
 };
 
@@ -78,7 +91,11 @@ struct MoveOnlyValue
   int value;
 
   MoveOnlyValue(int lhs, int rhs) noexcept : value{lhs + rhs} {}
+  MoveOnlyValue(const MoveOnlyValue&) = delete;
   MoveOnlyValue(MoveOnlyValue&&) noexcept = default;
+  MoveOnlyValue& operator=(const MoveOnlyValue&) = delete;
+  MoveOnlyValue& operator=(MoveOnlyValue&&) = default;
+  ~MoveOnlyValue() = default;
 };
 
 struct DerivedExpected : Expected<int, int>
@@ -91,18 +108,18 @@ struct DerivedUnexpected : Unexpected<int>
   using Unexpected::Unexpected;
 };
 
-template <typename Result, typename F, typename = void>
+template <typename ResultT, typename F, typename = void>
 constexpr bool CAN_TRANSFORM = false;
 
-template <typename Result, typename F>
-constexpr bool CAN_TRANSFORM<Result, F, std::void_t<decltype(std::declval<Result>().transform(std::declval<F>()))>> =
+template <typename ResultT, typename F>
+constexpr bool CAN_TRANSFORM<ResultT, F, std::void_t<decltype(std::declval<ResultT>().transform(std::declval<F>()))>> =
     true;
 
-template <typename Result, typename = void>
+template <typename ResultT, typename = void>
 constexpr bool CAN_EMPLACE_BRACED_LIST = false;
 
-template <typename Result>
-constexpr bool CAN_EMPLACE_BRACED_LIST<Result, std::void_t<decltype(std::declval<Result&>().emplace({1, 2}))>> = true;
+template <typename ResultT>
+constexpr bool CAN_EMPLACE_BRACED_LIST<ResultT, std::void_t<decltype(std::declval<ResultT&>().emplace({1, 2}))>> = true;
 
 using IntList = std::initializer_list<int>;
 constexpr Expected<int, int> VALUE_RESULT{42};
@@ -132,7 +149,7 @@ static_assert(!std::is_constructible_v<Expected<int, const IntList&>, Unexpected
 static_assert(!CAN_EMPLACE_BRACED_LIST<Expected<const IntList&, int>>);
 
 static_assert(Expected<int, int>{}.has_value());
-static_assert(!Expected<bool, long>{Expected<int, int>{UNEXPECTED, 1}}.has_value());
+static_assert(!Expected<bool, std::int64_t>{Expected<int, int>{UNEXPECTED, 1}}.has_value());
 constexpr int CONSTANT_REFERENT = 7;
 static_assert(Expected<const int&, int>{CONSTANT_REFERENT}.has_value());
 static_assert(&Unexpected<const int&>{CONSTANT_REFERENT}.error() == &CONSTANT_REFERENT);
@@ -187,8 +204,8 @@ TEST(ExpectedTest, converting_to_bool_uses_the_payload_and_preserves_errors)
 {
   Expected<int, int> value = 0;
   Expected<int, int> error = Unexpected{7};
-  Expected<bool, long> converted_value = value;
-  Expected<bool, long> converted_error = std::move(error);
+  Expected<bool, std::int64_t> converted_value = value;
+  Expected<bool, std::int64_t> converted_error = std::move(error);
   ASSERT_TRUE(converted_value);
   EXPECT_FALSE(converted_value.value());
   ASSERT_FALSE(converted_error);
@@ -198,9 +215,9 @@ TEST(ExpectedTest, converting_to_bool_uses_the_payload_and_preserves_errors)
 TEST(ExpectedTest, converting_derived_wrappers_preserves_the_error)
 {
   DerivedExpected source(UNEXPECTED, 7);
-  Expected<long, long> integral = source;
-  Expected<bool, long> boolean = std::move(source);
-  Expected<bool, long> unexpected = DerivedUnexpected{9};
+  Expected<std::int64_t, std::int64_t> integral = source;
+  Expected<bool, std::int64_t> boolean = std::move(source);
+  Expected<bool, std::int64_t> unexpected = DerivedUnexpected{9};
   EXPECT_FALSE(integral.has_value());
   EXPECT_FALSE(boolean.has_value());
   EXPECT_EQ(integral.error(), 7);
@@ -225,6 +242,7 @@ TEST(ExpectedTest, emplace_constructs_a_const_value_over_an_error)
 TEST(ExpectedTest, copy_and_move_construct_the_active_union_member)
 {
   const Expected<int, int> failed(UNEXPECTED, 7);
+  // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): Exercise the copy constructor.
   const auto copy = failed;
   ASSERT_FALSE(copy.has_value());
   EXPECT_EQ(copy.error(), 7);
@@ -252,6 +270,7 @@ TEST(ExpectedTest, moving_a_borrowed_value_never_moves_the_referent)
 {
   auto owned = std::make_unique<int>(13);
   const Expected<std::unique_ptr<int>&, int> borrowed = owned;
+  // NOLINTNEXTLINE(performance-move-const-arg): Exercise construction from a const rvalue wrapper.
   auto moved = std::move(borrowed);
   EXPECT_EQ(&moved.value(), &owned);
   EXPECT_EQ(**moved, 13);
@@ -288,6 +307,7 @@ TEST(ExpectedTest, reference_errors_rebind_across_value_and_void_results)
   EXPECT_EQ(&std::as_const(result).error(), &second);
   EXPECT_EQ(&std::move(result).error(), &second);
   EXPECT_EQ(first, 5);
+  // NOLINTNEXTLINE(bugprone-use-after-move): The rvalue accessor returns a reference; it does not move the wrapper.
   result.emplace();
   result.value_unsafe();
   Expected<int, int&> value = 1;
@@ -305,10 +325,12 @@ TEST(ExpectedTest, monadic_operations_preserve_reference_categories_and_skip_ina
   EXPECT_EQ(&success.value(), &value);
   auto failure = Expected<void, int&>(UNEXPECTED, error).and_then([]() noexcept -> Expected<int, int&> { return 4; });
   EXPECT_EQ(&failure.error(), &error);
-  auto recovered = failure.or_else([](int& input) noexcept -> Expected<int, long> { return input + 1; });
+  auto recovered = failure.or_else([](int& input) noexcept -> Expected<int, std::int64_t> { return input + 1; });
   EXPECT_EQ(recovered.value(), 10);
-  auto changed = std::move(failure).transform_error([](int& input) noexcept { return static_cast<long>(input); });
+  auto changed =
+      std::move(failure).transform_error([](int& input) noexcept { return static_cast<std::int64_t>(input); });
   EXPECT_EQ(changed.error(), 9L);
+  // NOLINTNEXTLINE(bugprone-use-after-move): The first transform observes the borrowed error without consuming it.
   auto borrowed_error = std::move(failure).transform_error([](int& input) noexcept -> const int& { return input; });
   static_assert(std::is_same_v<decltype(borrowed_error), Expected<int, const int&>>);
   EXPECT_EQ(&borrowed_error.error(), &error);
@@ -327,7 +349,7 @@ TEST(ExpectedTest, transform_error_propagates_a_borrowed_wrapper_as_a_value)
 {
   Expected<int, int> referent = 5;
   Expected<Expected<int, int>&, int> outer = referent;
-  auto transformed = outer.transform_error([](int v) noexcept { return static_cast<long>(v); });
+  auto transformed = outer.transform_error([](int v) noexcept { return static_cast<std::int64_t>(v); });
   EXPECT_EQ(&transformed.value(), &referent);
 }
 
@@ -335,7 +357,7 @@ TEST(ExpectedTest, invalid_access_uses_ordinary_preconditions)
 {
   Expected<int, int> success = 42;
   Expected<int, int> failure(UNEXPECTED, 7);
-  const auto expected_diagnostic = "\\[pre\\]";
+  const auto* const expected_diagnostic = "\\[pre\\]";
   EXPECT_DEATH(failure.value(), expected_diagnostic);
   EXPECT_DEATH(*failure, expected_diagnostic);
   EXPECT_DEATH(failure.operator->(), expected_diagnostic);

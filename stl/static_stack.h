@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stl/static_contiguous_storage.h"
+#include "stl/utility.h"
 
 namespace rtw::stl
 {
@@ -78,7 +79,7 @@ public:
   constexpr reference top() noexcept
   {
     assert(!empty());
-    return storage_[size() - 1U];
+    return at_unsafe(storage_, size() - 1U);
   }
 
   /// @brief Returns a const reference to the top (most recently pushed) element.
@@ -86,7 +87,7 @@ public:
   constexpr const_reference top() const noexcept
   {
     assert(!empty());
-    return storage_[size() - 1U];
+    return at_unsafe(storage_, size() - 1U);
   }
 
   /// @brief Returns a reference to the bottom (first pushed) element.
@@ -94,7 +95,7 @@ public:
   constexpr reference bottom() noexcept
   {
     assert(!empty());
-    return storage_[0U];
+    return at_unsafe(storage_, 0U);
   }
 
   /// @brief Returns a const reference to the bottom (first pushed) element.
@@ -102,7 +103,7 @@ public:
   constexpr const_reference bottom() const noexcept
   {
     assert(!empty());
-    return storage_[0U];
+    return at_unsafe(storage_, 0U);
   }
 
   /// @brief Destroys all elements and sets size to zero.

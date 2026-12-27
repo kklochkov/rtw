@@ -20,6 +20,7 @@ TEST(StaticFlatUnorderedSet, constructor)
   EXPECT_DEATH(StaticFlatUnorderedSet{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticFlatUnorderedSet, emplace_and_operator_brackets)
 {
   {

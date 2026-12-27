@@ -5,6 +5,7 @@
 #include "stl/static_queue.h"
 #include "stl/static_stack.h"
 #include "stl/static_vector.h"
+#include "stl/utility.h"
 
 #include <algorithm>
 #include <array>
@@ -118,6 +119,7 @@ public:
   }
 
   template <typename... ArgsT>
+  // NOLINTNEXTLINE(bugprone-exception-escape): Heap-backed graphs terminate on allocation failure, like their storage.
   constexpr VertexId add_vertex(ArgsT&&... args) noexcept
   {
     assert(size() < capacity());
@@ -145,23 +147,26 @@ public:
   template <typename U = vertex_attributes_type, typename = std::enable_if_t<!std::is_same_v<U, EmptyVertexAttributes>>>
   constexpr vertex_attributes_type& operator[](const VertexId vertex_id) noexcept
   {
-    return vertex_attributes_[vertex_id];
+    return at_unsafe(vertex_attributes_, vertex_id);
   }
 
-  constexpr void add_edge(const VertexId from, const VertexId to) noexcept { adjacency_list_[from].emplace_back(to); }
+  constexpr void add_edge(const VertexId from, const VertexId to) noexcept
+  {
+    at_unsafe(adjacency_list_, from).emplace_back(to);
+  }
 
   template <typename... ArgsT>
   constexpr void add_edge(const VertexId from, const VertexId to, ArgsT&&... args) noexcept
   {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wmissing-braces"
-    adjacency_list_[from].emplace_back(edge_attributes_type{to, std::forward<ArgsT>(args)...});
+    at_unsafe(adjacency_list_, from).emplace_back(edge_attributes_type{to, std::forward<ArgsT>(args)...});
 #pragma clang diagnostic pop
   }
 
   constexpr const edge_container_type& get_edges(const VertexId vertex_id) const noexcept
   {
-    return adjacency_list_[vertex_id];
+    return at_unsafe(adjacency_list_, vertex_id);
   }
 
 private:
@@ -289,14 +294,14 @@ inline bool has_cycle_bfs(const GenericDirectedGraph<VertexAttributesT, EdgeAttr
     const auto& edges = graph.get_edges(u);
     for (const auto& edge : edges)
     {
-      ++in_degree[edge.to];
+      ++at_unsafe(in_degree, edge.to);
     }
   }
 
   auto bfs_queue = AlgorithmTraits::template make_bfs_queue<VertexId>(graph);
   for (auto u = graph.get_first_vertex_id(); u <= graph.get_last_vertex_id(); ++u)
   {
-    if (in_degree[u] == 0)
+    if (at_unsafe(in_degree, u) == 0)
     {
       bfs_queue.push(u);
     }
@@ -310,8 +315,8 @@ inline bool has_cycle_bfs(const GenericDirectedGraph<VertexAttributesT, EdgeAttr
     const auto& edges = graph.get_edges(u);
     for (const auto& edge : edges)
     {
-      --in_degree[edge.to];
-      if (in_degree[edge.to] == 0)
+      --at_unsafe(in_degree, edge.to);
+      if (at_unsafe(in_degree, edge.to) == 0)
       {
         bfs_queue.push(edge.to);
       }
@@ -342,18 +347,18 @@ has_cycle_dfs_recursive(const GenericDirectedGraph<VertexAttributesT, EdgeAttrib
 
   const auto has_cycle_dfs = [](States& states, const Graph& g, const VertexId u, const auto& has_cycle_dfs_ref) -> bool
   {
-    states[u] = VisitState::VISITING;
+    at_unsafe(states, u) = VisitState::VISITING;
 
     const auto& edges = g.get_edges(u);
     for (const auto& edge : edges)
     {
       const auto v = edge.to;
-      if (states[v] == VisitState::VISITING)
+      if (at_unsafe(states, v) == VisitState::VISITING)
       {
         return true;
       }
 
-      if (states[v] == VisitState::UNVISITED)
+      if (at_unsafe(states, v) == VisitState::UNVISITED)
       {
         if (has_cycle_dfs_ref(states, g, v, has_cycle_dfs_ref))
         {
@@ -362,14 +367,14 @@ has_cycle_dfs_recursive(const GenericDirectedGraph<VertexAttributesT, EdgeAttrib
       }
     }
 
-    states[u] = VisitState::VISITED;
+    at_unsafe(states, u) = VisitState::VISITED;
     return false;
   };
 
   auto visit_states = AlgorithmTraits::template make_buffer<VisitState>(graph, VisitState::UNVISITED);
   for (auto u = graph.get_first_vertex_id(); u <= graph.get_last_vertex_id(); ++u)
   {
-    if (visit_states[u] == VisitState::UNVISITED)
+    if (at_unsafe(visit_states, u) == VisitState::UNVISITED)
     {
       if (has_cycle_dfs(visit_states, graph, u, has_cycle_dfs))
       {
@@ -407,13 +412,13 @@ has_cycle_dfs_iterative(const GenericDirectedGraph<VertexAttributesT, EdgeAttrib
   auto dfs_stack = AlgorithmTraits::template make_dfs_stack<VertexSearchState>(graph);
   for (auto start_u = graph.get_first_vertex_id(); start_u <= graph.get_last_vertex_id(); ++start_u)
   {
-    if (attributes[start_u].state != VisitState::UNVISITED)
+    if (at_unsafe(attributes, start_u).state != VisitState::UNVISITED)
     {
       continue;
     }
 
-    attributes[start_u].state = VisitState::VISITING;
-    attributes[start_u].on_stack = true;
+    at_unsafe(attributes, start_u).state = VisitState::VISITING;
+    at_unsafe(attributes, start_u).on_stack = true;
 
     dfs_stack.clear();
     dfs_stack.push(VertexSearchState{start_u, 0U});
@@ -425,26 +430,26 @@ has_cycle_dfs_iterative(const GenericDirectedGraph<VertexAttributesT, EdgeAttrib
 
       if (top.next_neighbor_index < edges.size())
       {
-        const auto v = edges[top.next_neighbor_index].to;
+        const auto v = at_unsafe(edges, top.next_neighbor_index).to;
         ++top.next_neighbor_index;
 
-        if ((attributes[v].state == VisitState::VISITING) && attributes[v].on_stack)
+        if ((at_unsafe(attributes, v).state == VisitState::VISITING) && at_unsafe(attributes, v).on_stack)
         {
           return true;
         }
 
-        if (attributes[v].state == VisitState::UNVISITED)
+        if (at_unsafe(attributes, v).state == VisitState::UNVISITED)
         {
-          attributes[v].state = VisitState::VISITING;
-          attributes[v].on_stack = true;
+          at_unsafe(attributes, v).state = VisitState::VISITING;
+          at_unsafe(attributes, v).on_stack = true;
           dfs_stack.push(VertexSearchState{v, 0U});
         }
       }
       else
       {
         // All neighbors are visited.
-        attributes[top.vertex_id].on_stack = false;
-        attributes[top.vertex_id].state = VisitState::VISITED;
+        at_unsafe(attributes, top.vertex_id).on_stack = false;
+        at_unsafe(attributes, top.vertex_id).state = VisitState::VISITED;
         dfs_stack.pop();
       }
     }
@@ -470,14 +475,14 @@ topological_sort_bfs(const GenericDirectedGraph<VertexAttributesT, EdgeAttribute
     const auto& edges = graph.get_edges(u);
     for (const auto& edge : edges)
     {
-      ++in_degree[edge.to];
+      ++at_unsafe(in_degree, edge.to);
     }
   }
 
   auto bfs_queue = AlgorithmTraits::template make_bfs_queue<VertexId>(graph);
   for (auto u = graph.get_first_vertex_id(); u <= graph.get_last_vertex_id(); ++u)
   {
-    if (in_degree[u] == 0)
+    if (at_unsafe(in_degree, u) == 0)
     {
       bfs_queue.push(u);
     }
@@ -493,8 +498,8 @@ topological_sort_bfs(const GenericDirectedGraph<VertexAttributesT, EdgeAttribute
     const auto& edges = graph.get_edges(u);
     for (const auto& edge : edges)
     {
-      --in_degree[edge.to];
-      if (in_degree[edge.to] == 0)
+      --at_unsafe(in_degree, edge.to);
+      if (at_unsafe(in_degree, edge.to) == 0)
       {
         bfs_queue.push(edge.to);
       }
@@ -526,18 +531,18 @@ topological_sort_dfs_recursive(const GenericDirectedGraph<VertexAttributesT, Edg
   const auto has_cycle_dfs = [](ResultVector& result, States& states, const Graph& g, const VertexId u,
                                 const auto& has_cycle_dfs_ref) -> bool
   {
-    states[u] = VisitState::VISITING;
+    at_unsafe(states, u) = VisitState::VISITING;
 
     const auto& edges = g.get_edges(u);
     for (const auto& edge : edges)
     {
       const auto v = edge.to;
-      if (states[v] == VisitState::VISITING)
+      if (at_unsafe(states, v) == VisitState::VISITING)
       {
         return true;
       }
 
-      if (states[v] == VisitState::UNVISITED)
+      if (at_unsafe(states, v) == VisitState::UNVISITED)
       {
         if (has_cycle_dfs_ref(result, states, g, v, has_cycle_dfs_ref))
         {
@@ -546,7 +551,7 @@ topological_sort_dfs_recursive(const GenericDirectedGraph<VertexAttributesT, Edg
       }
     }
 
-    states[u] = VisitState::VISITED;
+    at_unsafe(states, u) = VisitState::VISITED;
     result.push_back(u);
     return false;
   };
@@ -555,7 +560,7 @@ topological_sort_dfs_recursive(const GenericDirectedGraph<VertexAttributesT, Edg
   auto visit_states = AlgorithmTraits::template make_buffer<VisitState>(graph, VisitState::UNVISITED);
   for (auto u = graph.get_first_vertex_id(); u <= graph.get_last_vertex_id(); ++u)
   {
-    if (visit_states[u] == VisitState::UNVISITED)
+    if (at_unsafe(visit_states, u) == VisitState::UNVISITED)
     {
       if (has_cycle_dfs(result, visit_states, graph, u, has_cycle_dfs))
       {
@@ -590,14 +595,14 @@ topological_sort_dfs_iterative(const GenericDirectedGraph<VertexAttributesT, Edg
   auto dfs_stack = AlgorithmTraits::template make_dfs_stack<VertexSearchAttributes>(graph);
   for (auto u = graph.get_first_vertex_id(); u <= graph.get_last_vertex_id(); ++u)
   {
-    if (visit_states[u] != VisitState::UNVISITED)
+    if (at_unsafe(visit_states, u) != VisitState::UNVISITED)
     {
       continue;
     }
 
     dfs_stack.clear();
     dfs_stack.push(VertexSearchAttributes{u, 0U});
-    visit_states[u] = VisitState::VISITING;
+    at_unsafe(visit_states, u) = VisitState::VISITING;
 
     while (!dfs_stack.empty())
     {
@@ -606,23 +611,23 @@ topological_sort_dfs_iterative(const GenericDirectedGraph<VertexAttributesT, Edg
 
       if (top.next_neighbor_index < edges.size())
       {
-        const auto v = edges[top.next_neighbor_index].to;
+        const auto v = at_unsafe(edges, top.next_neighbor_index).to;
         ++top.next_neighbor_index;
 
-        if (visit_states[v] == VisitState::VISITING)
+        if (at_unsafe(visit_states, v) == VisitState::VISITING)
         {
           return std::nullopt; // Graph has a cycle.
         }
 
-        if (visit_states[v] == VisitState::UNVISITED)
+        if (at_unsafe(visit_states, v) == VisitState::UNVISITED)
         {
-          visit_states[v] = VisitState::VISITING;
+          at_unsafe(visit_states, v) = VisitState::VISITING;
           dfs_stack.push(VertexSearchAttributes{v, 0U});
         }
       }
       else
       {
-        visit_states[top.vertex_id] = VisitState::VISITED;
+        at_unsafe(visit_states, top.vertex_id) = VisitState::VISITED;
         result.push_back(top.vertex_id);
         dfs_stack.pop();
       }

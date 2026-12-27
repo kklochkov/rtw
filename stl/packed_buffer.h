@@ -110,7 +110,7 @@ public:
   constexpr reference front() noexcept
   {
     assert(!empty());
-    return storage_[0U];
+    return at_unsafe(storage_, 0U);
   }
 
   /// @brief Returns a const reference to the first element.
@@ -126,7 +126,7 @@ public:
   constexpr reference back() noexcept
   {
     assert(!empty());
-    return storage_[size() - 1U];
+    return at_unsafe(storage_, size() - 1U);
   }
 
   /// @brief Returns a const reference to the last element.

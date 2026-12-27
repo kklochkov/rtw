@@ -4,6 +4,7 @@
 #include "stl/inplace_string.h"
 #include "stl/string_view.h"
 
+#include <cstdint>
 #include <iostream>
 #include <ostream>
 
@@ -16,10 +17,10 @@ std::ostream& operator<<(std::ostream& os, const Flags<T>& flags) noexcept
   os << "Flags(";
 
   const auto bits_count = sizeof(T) * 8U;
-  const char values[] = {'0', '1'};
+  const auto bits = static_cast<std::uintmax_t>(static_cast<typename Flags<T>::underlying_type>(flags));
   for (std::size_t i = bits_count; i--;)
   {
-    os << values[(static_cast<typename Flags<T>::underlying_type>(flags) >> i) & 1U];
+    os << (((bits >> i) & 1U) != 0U ? '1' : '0');
   }
 
   os << ')';

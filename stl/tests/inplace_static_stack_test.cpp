@@ -33,6 +33,7 @@ TEST(InplaceStaticStackTest, constructor)
   EXPECT_TRUE(stack.empty());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticStackTest, push_pop)
 {
   InplaceStaticStack stack;
@@ -75,6 +76,7 @@ TEST(InplaceStaticStackTest, push_pop)
   EXPECT_DEATH(stack.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticStackTest, emplace_pop)
 {
   InplaceStaticStack stack;

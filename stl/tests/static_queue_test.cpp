@@ -31,6 +31,7 @@ TEST(QueueTest, constructor)
   EXPECT_DEATH(StaticQueue{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(QueueTest, push_pop)
 {
   StaticQueue queue{10U};
@@ -73,6 +74,7 @@ TEST(QueueTest, push_pop)
   EXPECT_DEATH(queue.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(QueueTest, emplace_pop)
 {
   StaticQueue queue{10U};
