@@ -5,6 +5,7 @@
 #include "sw_renderer/texture.h"
 #include "sw_renderer/types.h"
 
+#include "math/interpolation.h"
 #include "multiprecision/fixed_point.h"
 
 #include <gtest/gtest.h>
@@ -98,6 +99,33 @@ TEST(ShaderSupportFixedPoint, sampler_linear_blends_center)
   const sw::Sampler2D sampler{texture, sw::WrapMode::CLAMP_TO_EDGE, sw::FilterMode::LINEAR};
 
   expect_vector_near(sampler.sample(sw::Vector2F{0.5F, 0.5F}), {0.5, 0.5, 0.5, 1.0}, TOLERANCE);
+}
+
+TEST(ShaderSupportFixedPoint, sampler_linear_preserves_fixed_point_rounding)
+{
+  std::array<std::uint32_t, 4> texels{0x01'00'FF'00U, 0x00'01'00'FFU, 0xFE'FF'00'03U, 0xFF'FE'FF'04U};
+  const sw::Texture texture{texels.data(), 2U, 2U};
+  const sw::Sampler2D sampler{texture, sw::WrapMode::CLAMP_TO_EDGE, sw::FilterMode::LINEAR};
+  const auto c00 = static_cast<sw::Vector4F>(texture.texel(0U, 0U));
+  const auto c10 = static_cast<sw::Vector4F>(texture.texel(1U, 0U));
+  const auto c01 = static_cast<sw::Vector4F>(texture.texel(0U, 1U));
+  const auto c11 = static_cast<sw::Vector4F>(texture.texel(1U, 1U));
+
+  constexpr sw::single_precision first{0.25F};
+  constexpr sw::single_precision middle{0.5F};
+  constexpr sw::single_precision last{0.75F};
+  constexpr sw::single_precision step{rtw::multiprecision::RAW_VALUE_CONSTRUCT, 1};
+  for (const auto u : {first, first + step, middle - step, middle, middle + step, last - step, last})
+  {
+    for (const auto v : {first, first + step, middle, last - step, last})
+    {
+      const auto sx = u * sw::single_precision{2} - middle;
+      const auto sy = v * sw::single_precision{2} - middle;
+      const auto top = rtw::math::lerp(c00, c10, sx);
+      const auto bottom = rtw::math::lerp(c01, c11, sx);
+      EXPECT_EQ(sampler.sample(u, v), rtw::math::lerp(top, bottom, sy));
+    }
+  }
 }
 
 TEST(ShaderSupportFixedPoint, sampler_wrap_modes_map_out_of_range)

@@ -112,6 +112,30 @@ private:
     return fetch(texture, x, y, mode);
   }
 
+#ifdef RTW_USE_FIXED_POINT
+  constexpr static single_precision lerp_color_channel(const single_precision a, const single_precision b,
+                                                        const std::uint32_t fraction) noexcept
+  {
+    // Channels are in [0, 1] and the fraction is in [0, 1), so the biased product fits in uint32_t.
+    const auto delta = b.raw_value() - a.raw_value();
+    const auto magnitude = static_cast<std::uint32_t>(delta < 0 ? -delta : delta);
+    const auto rounded = static_cast<std::int32_t>(
+        (magnitude * fraction + static_cast<std::uint32_t>(single_precision::HALF)) >> single_precision::FRACTIONAL_BITS);
+    return {multiprecision::RAW_VALUE_CONSTRUCT, a.raw_value() + (delta < 0 ? -rounded : rounded)};
+  }
+#endif
+
+  constexpr static Vector4F lerp_color(const Vector4F& a, const Vector4F& b, const single_precision t) noexcept
+  {
+#ifdef RTW_USE_FIXED_POINT
+    const auto fraction = static_cast<std::uint32_t>(t.raw_value());
+    return {lerp_color_channel(a.x(), b.x(), fraction), lerp_color_channel(a.y(), b.y(), fraction),
+            lerp_color_channel(a.z(), b.z(), fraction), lerp_color_channel(a.w(), b.w(), fraction)};
+#else
+    return math::lerp(a, b, t);
+#endif
+  }
+
   constexpr static Vector4F sample_linear(const Texture& texture, const Vector2F& uv, const WrapMode mode)
   {
     const auto x = uv.x() * static_cast<single_precision>(texture.width()) - single_precision{0.5F};
@@ -135,9 +159,9 @@ private:
     const auto c01 = static_cast<Vector4F>(texture.texel(wrapped_x0, wrapped_y1));
     const auto c11 = static_cast<Vector4F>(texture.texel(wrapped_x1, wrapped_y1));
 
-    const auto top = math::lerp(c00, c10, sx);
-    const auto bottom = math::lerp(c01, c11, sx);
-    return math::lerp(top, bottom, sy);
+    const auto top = lerp_color(c00, c10, sx);
+    const auto bottom = lerp_color(c01, c11, sx);
+    return lerp_color(top, bottom, sy);
   }
   const Texture* texture_{nullptr};
   WrapMode wrap_{WrapMode::REPEAT};
