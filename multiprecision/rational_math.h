@@ -1,6 +1,7 @@
 #pragma once
 
 #include "multiprecision/rational.h"
+#include "stl/contracts.h"
 
 namespace rtw::multiprecision::math
 {
@@ -114,7 +115,7 @@ constexpr Rational<T, IntermediateT> pow(Rational<T, IntermediateT> base, const 
   std::uint32_t exp = 0;
   if (exponent < 0)
   {
-    assert(base.numerator() != 0 && "pow: zero base with negative exponent");
+    RTW_ASSERT_UNSAFE(base.numerator() != 0, "pow: zero base with negative exponent");
     // Invert the base: swap numerator and denominator
     base = Rational<T, IntermediateT>(base.denominator(), base.numerator());
     // Avoid UB from -INT32_MIN: negate via unsigned arithmetic.

@@ -2,8 +2,8 @@
 
 #include "constants/math_constants.h"
 #include "multiprecision/math.h"
+#include "stl/contracts.h"
 
-#include <cassert>
 #include <cstdint>
 #include <limits>
 
@@ -147,7 +147,8 @@ public:
     }
     else if (shift > 0U)
     {
-      hi_ = static_cast<hi_type>((static_cast<BitWord>(hi_) << shift) | (static_cast<BitWord>(lo_) >> (LO_BITS - shift)));
+      hi_ =
+          static_cast<hi_type>((static_cast<BitWord>(hi_) << shift) | (static_cast<BitWord>(lo_) >> (LO_BITS - shift)));
       lo_ <<= shift;
     }
     return *this;
@@ -419,8 +420,8 @@ private:
     // Rounding the scaled divisor up makes the estimate a lower bound, so its
     // product with the original divisor cannot overflow. Zero denotes the limb base.
     const auto scaled_divisor = static_cast<U>((divisor >> shift).lo() + U{1});
-    auto quotient = scaled_divisor == 0U ? scaled_dividend.hi()
-                                         : div_full_limb(scaled_dividend, scaled_divisor).quotient.lo();
+    auto quotient =
+        scaled_divisor == 0U ? scaled_dividend.hi() : div_full_limb(scaled_dividend, scaled_divisor).quotient.lo();
     auto remainder = dividend - Int<U>{quotient} * divisor;
     // Rounding adds at most one scaled unit; the estimate is at most two short.
     while (remainder >= divisor)
@@ -464,7 +465,7 @@ private:
   template <typename U = T, typename = std::enable_if_t<std::is_unsigned_v<U>>>
   constexpr static DivResult<U> div_unsigned(const Int<U> dividend, const Int<U> divisor) noexcept
   {
-    assert(divisor != Int<U>{0U} && "Division by zero");
+    RTW_PRE_UNSAFE((divisor.hi() != 0U || divisor.lo() != 0U), "Division by zero");
 
     if (dividend < divisor)
     {
@@ -518,7 +519,7 @@ private:
     using UInt = Int<std::make_unsigned_t<U>>;
     using Int = Int<U>;
 
-    assert(!(dividend == Int::min() && divisor == Int{-1}));
+    RTW_PRE_UNSAFE(!(dividend == Int::min() && divisor == Int{-1}), "Division overflow: min() / -1");
 
     const auto dividend_sign = math::signbit(dividend.hi());
     const auto divisor_sign = math::signbit(divisor.hi());

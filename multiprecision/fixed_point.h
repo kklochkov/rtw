@@ -2,6 +2,7 @@
 
 #include "constants/math_constants.h"
 #include "multiprecision/int128_math.h"
+#include "stl/contracts.h"
 
 #include <algorithm>
 #include <complex>
@@ -291,7 +292,7 @@ public:
 
   constexpr FixedPoint& operator/=(const FixedPoint rhs) noexcept
   {
-    assert(rhs.value_ != 0);
+    RTW_PRE_UNSAFE(rhs.value_ != 0);
 
     // Scale up to avoid losing precision
     auto result = static_cast<SaturationT>(value_) * static_cast<SaturationT>(ONE);
@@ -316,7 +317,7 @@ public:
 
   constexpr FixedPoint& operator%=(const FixedPoint rhs) noexcept
   {
-    assert(rhs.value_ != 0 && "Modulo by zero");
+    RTW_PRE_UNSAFE(rhs.value_ != 0 && "Modulo by zero");
     if constexpr (IS_BIG_INT_V<SaturationT>)
     {
       const auto result = static_cast<SaturationT>(value_) % static_cast<SaturationT>(rhs.value_);

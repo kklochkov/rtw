@@ -1,6 +1,7 @@
 #pragma once
 
 #include "multiprecision/fixed_point.h"
+#include "stl/contracts.h"
 #include "stl/utility.h"
 
 #include <array>
@@ -209,7 +210,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> sqrt(const FixedPoint<T, FRAC_BI
     return value;
   }
 
-  assert((value.raw_value() > 0) && "Cannot calculate the square root of a negative number");
+  RTW_ASSERT_UNSAFE((value.raw_value() > 0), "Cannot calculate the square root of a negative number");
 
   constexpr FixedPoint HALF(RAW_VALUE_CONSTRUCT, FixedPoint::HALF);
 
@@ -461,7 +462,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> asin(const FixedPoint<T, FRAC_BI
 {
   using FixedPoint = FixedPoint<T, FRAC_BITS, SaturationT>;
 
-  assert((value >= FixedPoint{-1}) && (value <= FixedPoint{1}) && "asin input must be in the range [-1, 1]");
+  RTW_PRE_UNSAFE((value >= FixedPoint{-1}) && (value <= FixedPoint{1}), "asin input must be in the range [-1, 1]");
 
   constexpr FixedPoint HALF(RAW_VALUE_CONSTRUCT, FixedPoint::HALF);
   constexpr FixedPoint PI_2 = FixedPoint::pi_2();
@@ -494,7 +495,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> acos(const FixedPoint<T, FRAC_BI
 {
   using FixedPoint = FixedPoint<T, FRAC_BITS, SaturationT>;
 
-  assert((value >= FixedPoint{-1}) && (value <= FixedPoint{1}) && "acos input must be in the range [-1, 1]");
+  RTW_PRE_UNSAFE((value >= FixedPoint{-1}) && (value <= FixedPoint{1}), "acos input must be in the range [-1, 1]");
 
   return FixedPoint::pi_2() - asin(value);
 }
@@ -522,7 +523,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> tan(const FixedPoint<T, FRAC_BIT
 {
   using FixedPoint = FixedPoint<T, FRAC_BITS, SaturationT>;
 
-  assert(abs(value) < FixedPoint::pi_2() && "The angle must be in the range (-PI/2, PI/2)");
+  RTW_PRE_UNSAFE(abs(value) < FixedPoint::pi_2(), "The angle must be in the range (-PI/2, PI/2)");
 
   const auto angle = value / FixedPoint{2};
   const auto half_tan = sin(angle) / cos(angle);
@@ -707,7 +708,8 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> exp(const FixedPoint<T, FRAC_BIT
   {
     return FixedPoint{0};
   }
-  return FixedPoint(RAW_VALUE_CONSTRUCT, details::shift_right_arithmetic(exp_r.raw_value(), static_cast<std::uint32_t>(-k)));
+  return FixedPoint(RAW_VALUE_CONSTRUCT,
+                    details::shift_right_arithmetic(exp_r.raw_value(), static_cast<std::uint32_t>(-k)));
 }
 
 /// Calculate the natural logarithm of a fixed-point number.
@@ -722,7 +724,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> log(const FixedPoint<T, FRAC_BIT
   using FixedPoint = FixedPoint<T, FRAC_BITS, SaturationT>;
   using UnsignedT = std::make_unsigned_t<T>;
 
-  assert((value.raw_value() > 0) && "log requires a positive argument");
+  RTW_PRE_UNSAFE((value.raw_value() > 0), "log requires a positive argument");
 
   if (value == FixedPoint{1})
   {
@@ -839,7 +841,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> pow(const FixedPoint<T, FRAC_BIT
     return FixedPoint{1}; // 1^y = 1
   }
 
-  assert((base.raw_value() > 0) && "pow requires a non-negative base");
+  RTW_POST_UNSAFE((base.raw_value() > 0), "pow requires a non-negative base");
 
   return exp(exponent * log(base));
 }

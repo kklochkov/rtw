@@ -3,7 +3,6 @@
 #include "stl/contracts.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -25,7 +24,8 @@ using UnsignedPromotedT = std::make_unsigned_t<decltype(+T{})>;
 template <typename T>
 constexpr T shift_left_wrapping(const T value, const std::uint32_t shift) noexcept
 {
-  RTW_PRE_UNSAFE(shift < std::numeric_limits<std::make_unsigned_t<T>>::digits, "Shift must be less than the value width");
+  RTW_PRE_UNSAFE(shift < std::numeric_limits<std::make_unsigned_t<T>>::digits,
+                 "Shift must be less than the value width");
   return static_cast<T>(static_cast<UnsignedPromotedT<T>>(value) << shift);
 }
 
@@ -34,7 +34,8 @@ constexpr T shift_left_wrapping(const T value, const std::uint32_t shift) noexce
 template <typename T>
 constexpr T shift_right_arithmetic(const T value, const std::uint32_t shift) noexcept
 {
-  RTW_PRE_UNSAFE(shift < std::numeric_limits<std::make_unsigned_t<T>>::digits, "Shift must be less than the value width");
+  RTW_PRE_UNSAFE(shift < std::numeric_limits<std::make_unsigned_t<T>>::digits,
+                 "Shift must be less than the value width");
   using UnsignedT = UnsignedPromotedT<T>;
   if constexpr (std::is_signed_v<T>)
   {
@@ -146,7 +147,7 @@ constexpr F round_to_nearest_integer(const F value) noexcept
 template <typename F, typename = std::enable_if_t<std::is_floating_point_v<F>>>
 constexpr F fmod(const F dividend, const F divisor) noexcept
 {
-  assert(divisor != F{0} && "fmod: division by zero");
+  RTW_PRE(divisor != F{0}, "fmod: division by zero");
   if (!__builtin_is_constant_evaluated())
   {
     return std::fmod(dividend, divisor);
