@@ -12,9 +12,9 @@ namespace
 
 using rtw::multiprecision::Rational64;
 
-constexpr std::int64_t COUNT = 1024;
+constexpr std::int64_t COUNT = 1'024;
 
-enum class Operation
+enum class Operation : std::uint8_t
 {
   ADD,
   SUBTRACT,
@@ -23,7 +23,7 @@ enum class Operation
   COMPARE,
 };
 
-enum class Products
+enum class Products : std::uint8_t
 {
   SMALL,
   WIDE,
@@ -61,7 +61,8 @@ void bm_rational(benchmark::State& state, const Products products)
   std::vector<std::pair<Rational64, Rational64>> operands;
   operands.reserve(COUNT);
   std::uint64_t seed = 1'734'117;
-  const auto next_numerator = [&seed](const std::int64_t denominator) {
+  const auto next_numerator = [&seed](const std::int64_t denominator)
+  {
     seed ^= seed << 13U;
     seed ^= seed >> 7U;
     seed ^= seed << 17U;
@@ -72,7 +73,7 @@ void bm_rational(benchmark::State& state, const Products products)
     if (products == Products::SHARED_DENOMINATOR)
     {
       // The prime denominator survives construction and keeps the raw GCD operands wide.
-      constexpr auto DENOMINATOR = (std::int64_t{1} << 61U) - 1;
+      constexpr auto DENOMINATOR = (std::uint64_t{1} << 61U) - 1U;
       const auto lhs = next_numerator(DENOMINATOR);
       const auto rhs = next_numerator(DENOMINATOR);
       operands.emplace_back(Rational64{lhs, DENOMINATOR}, Rational64{rhs, DENOMINATOR});
@@ -100,7 +101,7 @@ void bm_rational(benchmark::State& state, const Products products)
     }
     else
     {
-      operands.emplace_back(Rational64{i * 21 - 5000, i + 19}, Rational64{i * 13 + 19, i + 311});
+      operands.emplace_back(Rational64{i * 21 - 5'000, i + 19}, Rational64{i * 13 + 19, i + 311});
     }
   }
 
