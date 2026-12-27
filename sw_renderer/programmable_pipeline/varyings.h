@@ -8,6 +8,8 @@ namespace rtw::sw_renderer
 {
 
 template <typename DerivedT, typename T, std::uint16_t CAPACITY>
+// Keep derived varying types aggregate-initializable.
+// NOLINTNEXTLINE(bugprone-crtp-constructor-accessibility)
 struct VaryingsBase
 {
   RegisterFile<T, CAPACITY> regs{};

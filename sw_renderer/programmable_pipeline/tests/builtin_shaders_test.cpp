@@ -16,6 +16,7 @@
 #include "math/vector_operations.h"
 
 #include "stl/span.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -53,10 +54,12 @@ struct Vertex
 VertexLayout make_layout()
 {
   return VertexLayout{
-      {VertexAttribute{attribute_location::POSITION, offsetof(Vertex, position), ComponentType::FLOAT32, 4U},
-       VertexAttribute{attribute_location::NORMAL, offsetof(Vertex, normal), ComponentType::FLOAT32, 4U},
-       VertexAttribute{attribute_location::UV, offsetof(Vertex, uv), ComponentType::FLOAT32, 4U},
-       VertexAttribute{attribute_location::COLOR, offsetof(Vertex, color), ComponentType::FLOAT32, 4U}},
+      {
+          VertexAttribute{attribute_location::POSITION, offsetof(Vertex, position), ComponentType::FLOAT32, 4U},
+          VertexAttribute{attribute_location::NORMAL, offsetof(Vertex, normal), ComponentType::FLOAT32, 4U},
+          VertexAttribute{attribute_location::UV, offsetof(Vertex, uv), ComponentType::FLOAT32, 4U},
+          VertexAttribute{attribute_location::COLOR, offsetof(Vertex, color), ComponentType::FLOAT32, 4U},
+      },
       sizeof(Vertex)};
 }
 
@@ -64,10 +67,12 @@ constexpr Vector4F clip_position(const float x, const float y, const float z = 0
 
 Vertex make_vertex(const Vector4F& position, const Vector3F& normal, const Vector2F& uv, const Vector4F& color)
 {
-  return Vertex{{position.x(), position.y(), position.z(), position.w()},
-                {normal.x(), normal.y(), normal.z(), 0.0F},
-                {uv.x(), uv.y(), 0.0F, 0.0F},
-                {color.x(), color.y(), color.z(), color.w()}};
+  return Vertex{
+      {position.x(), position.y(), position.z(), position.w()},
+      {normal.x(), normal.y(), normal.z(), 0.0F},
+      {uv.x(), uv.y(), 0.0F, 0.0F},
+      {color.x(), color.y(), color.z(), color.w()},
+  };
 }
 
 /// A counter-clockwise (front-facing) triangle that covers the whole NDC square; with the `(dim - 1)`
@@ -75,9 +80,11 @@ Vertex make_vertex(const Vector4F& position, const Vector3F& normal, const Vecto
 std::vector<Vertex> full_screen_triangle(const Vector4F& color, const Vector3F& normal = {0.0F, 0.0F, 1.0F},
                                          const Vector2F& uv = {0.0F, 0.0F})
 {
-  return {make_vertex(clip_position(-1.0F, -1.0F), normal, uv, color),
-          make_vertex(clip_position(3.0F, -1.0F), normal, uv, color),
-          make_vertex(clip_position(-1.0F, 3.0F), normal, uv, color)};
+  return {
+      make_vertex(clip_position(-1.0F, -1.0F), normal, uv, color),
+      make_vertex(clip_position(3.0F, -1.0F), normal, uv, color),
+      make_vertex(clip_position(-1.0F, 3.0F), normal, uv, color),
+  };
 }
 
 PipelineState make_state()
@@ -100,11 +107,12 @@ void expect_vec4_eq(const Vector4F& actual, const Vector4F& expected)
 TEST(FlatColorShader, vertex_passes_position_through_with_identity_mvp)
 {
   const std::vector<Vertex> vertices{
-      make_vertex(clip_position(2.0F, 3.0F, 4.0F), {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F}, RED)};
+      make_vertex(clip_position(2.0F, 3.0F, 4.0F), {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F}, RED),
+  };
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   const FlatColorShader shader;
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
   expect_vec4_eq(out.position, clip_position(2.0F, 3.0F, 4.0F));
 }
@@ -112,7 +120,8 @@ TEST(FlatColorShader, vertex_passes_position_through_with_identity_mvp)
 TEST(FlatColorShader, vertex_applies_the_mvp_matrix)
 {
   const std::vector<Vertex> vertices{
-      make_vertex(clip_position(2.0F, 3.0F, 4.0F), {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F}, RED)};
+      make_vertex(clip_position(2.0F, 3.0F, 4.0F), {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F}, RED),
+  };
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   FlatColorShader shader;
@@ -120,7 +129,7 @@ TEST(FlatColorShader, vertex_applies_the_mvp_matrix)
   shader.set_mvp_matrix(Matrix4x4F{math::FROM_ROW_MAJOR, 1.0F, 0.0F, 0.0F, 10.0F, 0.0F, 1.0F, 0.0F, 20.0F, 0.0F, 0.0F,
                                    1.0F, 30.0F, 0.0F, 0.0F, 0.0F, 1.0F});
 
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
   expect_vec4_eq(out.position, clip_position(12.0F, 23.0F, 34.0F));
 }
@@ -163,15 +172,15 @@ TEST(VertexColorShader, vertex_forwards_the_colour_attribute_to_a_varying)
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   const VertexColorShader shader;
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
-  expect_vec4_eq(out.varyings[0U], GREEN);
+  expect_vec4_eq(rtw::stl::at_unsafe(out.varyings, 0U), GREEN);
 }
 
 TEST(VertexColorShader, fragment_emits_the_interpolated_varying)
 {
   IShaderProgram::DynamicVaryings varyings;
-  varyings[0U] = GREEN;
+  rtw::stl::at_unsafe(varyings, 0U) = GREEN;
 
   const VertexColorShader shader;
   const auto out = shader.fragment(varyings, FragmentContext{});
@@ -186,8 +195,8 @@ TEST(VertexColorShader, interpolates_vertex_colours_across_the_triangle)
 
   const VertexColorShader shader;
   std::vector<Vertex> vertices = full_screen_triangle(RED);
-  vertices[1].color = {GREEN.x(), GREEN.y(), GREEN.z(), GREEN.w()};
-  vertices[2].color = {BLUE.x(), BLUE.y(), BLUE.z(), BLUE.w()};
+  vertices.at(1).color = {GREEN.x(), GREEN.y(), GREEN.z(), GREEN.w()};
+  vertices.at(2).color = {BLUE.x(), BLUE.y(), BLUE.z(), BLUE.w()};
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
   RenderStats stats;
   Pipeline pipeline;
@@ -212,10 +221,10 @@ TEST(TexturedShader, vertex_forwards_the_uv_attribute_to_a_varying)
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   const TexturedShader shader;
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
-  EXPECT_FLOAT_EQ(out.varyings[0U].x(), 0.25F);
-  EXPECT_FLOAT_EQ(out.varyings[0U].y(), 0.75F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, 0U).x(), 0.25F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, 0U).y(), 0.75F);
 }
 
 TEST(TexturedShader, fragment_samples_the_bound_texture_at_the_varying_uv)
@@ -224,7 +233,8 @@ TEST(TexturedShader, fragment_samples_the_bound_texture_at_the_varying_uv)
       Color{std::uint8_t{10}, std::uint8_t{20}, std::uint8_t{30}, std::uint8_t{255}}.rgba,
       Color{std::uint8_t{40}, std::uint8_t{50}, std::uint8_t{60}, std::uint8_t{255}}.rgba,
       Color{std::uint8_t{70}, std::uint8_t{80}, std::uint8_t{90}, std::uint8_t{255}}.rgba,
-      Color{std::uint8_t{100}, std::uint8_t{110}, std::uint8_t{120}, std::uint8_t{255}}.rgba};
+      Color{std::uint8_t{100}, std::uint8_t{110}, std::uint8_t{120}, std::uint8_t{255}}.rgba,
+  };
   const Texture texture{texels.data(), 2U, 2U};
   const Sampler2D sampler{texture};
 
@@ -232,7 +242,7 @@ TEST(TexturedShader, fragment_samples_the_bound_texture_at_the_varying_uv)
   shader.set_sampler(sampler);
 
   IShaderProgram::DynamicVaryings varyings;
-  varyings[0U] = Vector4F{0.75F, 0.25F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, 0U) = Vector4F{0.75F, 0.25F, 0.0F, 0.0F};
   const auto out = shader.fragment(varyings, FragmentContext{});
 
   expect_vec4_eq(out.color, sampler.sample(Vector2F{0.75F, 0.25F}));
@@ -267,12 +277,12 @@ TEST(LitShader, vertex_is_fully_lit_when_the_normal_faces_the_light)
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   const LitShader shader;
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
-  EXPECT_FLOAT_EQ(out.varyings[LitShader::INTENSITY_VARYING].x(), 1.0F);
-  EXPECT_FLOAT_EQ(out.varyings[LitShader::INTENSITY_VARYING].y(), 0.0F);
-  EXPECT_FLOAT_EQ(out.varyings[LitShader::INTENSITY_VARYING].z(), 0.0F);
-  EXPECT_FLOAT_EQ(out.varyings[LitShader::INTENSITY_VARYING].w(), 0.0F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, LitShader::INTENSITY_VARYING).x(), 1.0F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, LitShader::INTENSITY_VARYING).y(), 0.0F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, LitShader::INTENSITY_VARYING).z(), 0.0F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, LitShader::INTENSITY_VARYING).w(), 0.0F);
 }
 
 TEST(LitShader, vertex_is_dark_when_the_normal_faces_away_from_the_light)
@@ -281,9 +291,9 @@ TEST(LitShader, vertex_is_dark_when_the_normal_faces_away_from_the_light)
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   const LitShader shader;
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
-  EXPECT_FLOAT_EQ(out.varyings[LitShader::INTENSITY_VARYING].x(), 0.0F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, LitShader::INTENSITY_VARYING).x(), 0.0F);
 }
 
 TEST(LitShader, vertex_transforms_the_normal_as_a_direction)
@@ -295,9 +305,9 @@ TEST(LitShader, vertex_transforms_the_normal_as_a_direction)
   shader.set_normal_matrix(Matrix4x4F{math::FROM_ROW_MAJOR, 2.0F, 0.0F, 0.0F, 5.0F, 0.0F, 3.0F, 0.0F, 6.0F, 0.0F, 0.0F,
                                       4.0F, 7.0F, 0.0F, 0.0F, 0.0F, 1.0F});
 
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
-  EXPECT_FLOAT_EQ(out.varyings[LitShader::INTENSITY_VARYING].x(), 2.0F / std::sqrt(5.0F));
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, LitShader::INTENSITY_VARYING).x(), 2.0F / std::sqrt(5.0F));
 }
 
 TEST(LitShader, fragment_scales_the_colour_by_the_interpolated_intensity)
@@ -306,7 +316,7 @@ TEST(LitShader, fragment_scales_the_colour_by_the_interpolated_intensity)
   shader.set_color(Vector4F{0.6F, 0.8F, 1.0F, 1.0F});
 
   IShaderProgram::DynamicVaryings varyings;
-  varyings[LitShader::INTENSITY_VARYING] = Vector4F{0.5F, 0.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, LitShader::INTENSITY_VARYING) = Vector4F{0.5F, 0.0F, 0.0F, 0.0F};
 
   const auto out = shader.fragment(varyings, FragmentContext{});
 
@@ -390,7 +400,7 @@ public:
     FragmentShaderOutput out;
     out.color = RED;
     const auto x = context.frag_coord.x();
-    out.discard = !((x > 4.0F) && (x < 5.0F));
+    out.discard = !(x > 4.0F) || !(x < 5.0F);
     return out;
   }
 };
@@ -460,14 +470,15 @@ public:
   {
     VertexShaderOutput out;
     out.position = input.attribute(attribute_location::POSITION);
-    out.varyings[0U] = Vector4F{static_cast<single_precision>(context.vertex_id), 0.0F, 0.0F, 0.0F};
+    rtw::stl::at_unsafe(out.varyings, 0U) =
+        Vector4F{static_cast<single_precision>(context.vertex_id), 0.0F, 0.0F, 0.0F};
     return out;
   }
 
   FragmentShaderOutput fragment(const DynamicVaryings& input, const FragmentContext& /*context*/) const override
   {
     FragmentShaderOutput out;
-    out.color = input[0U];
+    out.color = rtw::stl::at_unsafe(input, 0U);
     return out;
   }
 };
@@ -480,9 +491,9 @@ TEST(Builtins, vertex_id_is_supplied_to_the_vertex_stage)
   const VertexIdProbe shader;
   VertexContext context;
   context.vertex_id = 7U;
-  const auto out = shader.vertex(stream[0], context);
+  const auto out = shader.vertex(stream.at(0), context);
 
-  EXPECT_FLOAT_EQ(out.varyings[0U].x(), 7.0F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, 0U).x(), 7.0F);
 }
 
 TEST(StandardShader, vertex_routes_each_attribute_to_its_fixed_slot)
@@ -494,12 +505,12 @@ TEST(StandardShader, vertex_routes_each_attribute_to_its_fixed_slot)
   shader.set_use_texture(true);
   shader.set_use_vertex_color(true);
   shader.set_use_lighting(true);
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
-  EXPECT_FLOAT_EQ(out.varyings[StandardShader::UV_VARYING].x(), 0.25F);
-  EXPECT_FLOAT_EQ(out.varyings[StandardShader::UV_VARYING].y(), 0.75F);
-  EXPECT_FLOAT_EQ(out.varyings[StandardShader::LIGHT_VARYING].x(), 1.0F);
-  expect_vec4_eq(out.varyings[StandardShader::COLOR_VARYING], GREEN);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, StandardShader::UV_VARYING).x(), 0.25F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, StandardShader::UV_VARYING).y(), 0.75F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, StandardShader::LIGHT_VARYING).x(), 1.0F);
+  expect_vec4_eq(rtw::stl::at_unsafe(out.varyings, StandardShader::COLOR_VARYING), GREEN);
 }
 
 TEST(StandardShader, vertex_leaves_disabled_effect_slots_zero)
@@ -509,12 +520,12 @@ TEST(StandardShader, vertex_leaves_disabled_effect_slots_zero)
 
   StandardShader shader;
   shader.set_use_texture(true);
-  const auto out = shader.vertex(stream[0], VertexContext{});
+  const auto out = shader.vertex(stream.at(0), VertexContext{});
 
-  EXPECT_FLOAT_EQ(out.varyings[StandardShader::UV_VARYING].x(), 0.25F);
-  EXPECT_FLOAT_EQ(out.varyings[StandardShader::UV_VARYING].y(), 0.75F);
-  expect_vec4_eq(out.varyings[StandardShader::COLOR_VARYING], Vector4F{});
-  expect_vec4_eq(out.varyings[StandardShader::LIGHT_VARYING], Vector4F{});
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, StandardShader::UV_VARYING).x(), 0.25F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(out.varyings, StandardShader::UV_VARYING).y(), 0.75F);
+  expect_vec4_eq(rtw::stl::at_unsafe(out.varyings, StandardShader::COLOR_VARYING), Vector4F{});
+  expect_vec4_eq(rtw::stl::at_unsafe(out.varyings, StandardShader::LIGHT_VARYING), Vector4F{});
 }
 
 TEST(StandardShader, vertex_emits_the_configured_point_size)
@@ -523,10 +534,10 @@ TEST(StandardShader, vertex_emits_the_configured_point_size)
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   StandardShader shader;
-  EXPECT_FLOAT_EQ(shader.vertex(stream[0], VertexContext{}).point_size, 1.0F);
+  EXPECT_FLOAT_EQ(shader.vertex(stream.at(0), VertexContext{}).point_size, 1.0F);
 
   shader.set_point_size(single_precision{5});
-  EXPECT_FLOAT_EQ(shader.vertex(stream[0], VertexContext{}).point_size, 5.0F);
+  EXPECT_FLOAT_EQ(shader.vertex(stream.at(0), VertexContext{}).point_size, 5.0F);
 }
 
 TEST(StandardShader, all_terms_disabled_emits_the_base_colour)
@@ -535,9 +546,9 @@ TEST(StandardShader, all_terms_disabled_emits_the_base_colour)
   shader.set_base_color(BLUE);
 
   IShaderProgram::DynamicVaryings varyings;
-  varyings[StandardShader::UV_VARYING] = Vector4F{0.5F, 0.5F, 0.0F, 0.0F};
-  varyings[StandardShader::COLOR_VARYING] = RED;
-  varyings[StandardShader::LIGHT_VARYING] = Vector4F{0.5F, 0.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, StandardShader::UV_VARYING) = Vector4F{0.5F, 0.5F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, StandardShader::COLOR_VARYING) = RED;
+  rtw::stl::at_unsafe(varyings, StandardShader::LIGHT_VARYING) = Vector4F{0.5F, 0.0F, 0.0F, 0.0F};
 
   const auto out = shader.fragment(varyings, FragmentContext{});
 
@@ -550,7 +561,8 @@ TEST(StandardShader, texture_term_multiplies_the_base_colour)
       Color{std::uint8_t{10}, std::uint8_t{20}, std::uint8_t{30}, std::uint8_t{255}}.rgba,
       Color{std::uint8_t{40}, std::uint8_t{50}, std::uint8_t{60}, std::uint8_t{255}}.rgba,
       Color{std::uint8_t{70}, std::uint8_t{80}, std::uint8_t{90}, std::uint8_t{255}}.rgba,
-      Color{std::uint8_t{100}, std::uint8_t{110}, std::uint8_t{120}, std::uint8_t{255}}.rgba};
+      Color{std::uint8_t{100}, std::uint8_t{110}, std::uint8_t{120}, std::uint8_t{255}}.rgba,
+  };
   const Texture texture{texels.data(), 2U, 2U};
   const Sampler2D sampler{texture};
 
@@ -561,7 +573,7 @@ TEST(StandardShader, texture_term_multiplies_the_base_colour)
   shader.set_use_texture(true);
 
   IShaderProgram::DynamicVaryings varyings;
-  varyings[StandardShader::UV_VARYING] = Vector4F{0.75F, 0.25F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, StandardShader::UV_VARYING) = Vector4F{0.75F, 0.25F, 0.0F, 0.0F};
   const auto out = shader.fragment(varyings, FragmentContext{});
 
   expect_vec4_eq(out.color, math::hadamard(base, sampler.sample(Vector2F{0.75F, 0.25F})));
@@ -576,7 +588,7 @@ TEST(StandardShader, vertex_colour_term_multiplies_the_base_colour)
   shader.set_use_vertex_color(true);
 
   IShaderProgram::DynamicVaryings varyings;
-  varyings[StandardShader::COLOR_VARYING] = vertex_color;
+  rtw::stl::at_unsafe(varyings, StandardShader::COLOR_VARYING) = vertex_color;
   const auto out = shader.fragment(varyings, FragmentContext{});
 
   expect_vec4_eq(out.color, math::hadamard(base, vertex_color));
@@ -590,7 +602,7 @@ TEST(StandardShader, lighting_term_scales_rgb_by_the_interpolated_intensity)
 
   IShaderProgram::DynamicVaryings varyings;
   const auto intensity = 1.0F / std::sqrt(2.0F);
-  varyings[StandardShader::LIGHT_VARYING] = Vector4F{intensity, 0.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, StandardShader::LIGHT_VARYING) = Vector4F{intensity, 0.0F, 0.0F, 0.0F};
   const auto out = shader.fragment(varyings, FragmentContext{});
 
   EXPECT_FLOAT_EQ(out.color.x(), intensity);
@@ -616,9 +628,9 @@ TEST(StandardShader, composes_texture_vertex_colour_and_lighting_multiplicativel
   shader.set_use_lighting(true);
 
   IShaderProgram::DynamicVaryings varyings;
-  varyings[StandardShader::UV_VARYING] = Vector4F{0.5F, 0.5F, 0.0F, 0.0F};
-  varyings[StandardShader::COLOR_VARYING] = vertex_color;
-  varyings[StandardShader::LIGHT_VARYING] = Vector4F{1.0F, 0.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, StandardShader::UV_VARYING) = Vector4F{0.5F, 0.5F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, StandardShader::COLOR_VARYING) = vertex_color;
+  rtw::stl::at_unsafe(varyings, StandardShader::LIGHT_VARYING) = Vector4F{1.0F, 0.0F, 0.0F, 0.0F};
   const auto out = shader.fragment(varyings, FragmentContext{});
 
   const auto product = math::hadamard(math::hadamard(base, sampler.sample(Vector2F{0.5F, 0.5F})), vertex_color);

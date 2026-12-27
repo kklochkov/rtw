@@ -66,22 +66,22 @@ TEST(VertexLayoutTest, stores_attributes_and_stride)
   ASSERT_EQ(layout.attributes().size(), 4U);
   const auto& attributes = layout.attributes();
 
-  EXPECT_EQ(attributes[0].location, 0U);
-  EXPECT_EQ(attributes[0].component_type, sw::ComponentType::FLOAT32);
-  EXPECT_EQ(+attributes[0].component_count, 3);
-  EXPECT_EQ(attributes[0].offset, offsetof(TestVertex, position));
+  EXPECT_EQ(attributes.at(0).location, 0U);
+  EXPECT_EQ(attributes.at(0).component_type, sw::ComponentType::FLOAT32);
+  EXPECT_EQ(+attributes.at(0).component_count, 3);
+  EXPECT_EQ(attributes.at(0).offset, offsetof(TestVertex, position));
 
-  EXPECT_EQ(attributes[1].location, 1U);
-  EXPECT_EQ(attributes[1].offset, offsetof(TestVertex, normal));
+  EXPECT_EQ(attributes.at(1).location, 1U);
+  EXPECT_EQ(attributes.at(1).offset, offsetof(TestVertex, normal));
 
-  EXPECT_EQ(attributes[2].location, 2U);
-  EXPECT_EQ(+attributes[2].component_count, 2);
-  EXPECT_EQ(attributes[2].offset, offsetof(TestVertex, uv));
+  EXPECT_EQ(attributes.at(2).location, 2U);
+  EXPECT_EQ(+attributes.at(2).component_count, 2);
+  EXPECT_EQ(attributes.at(2).offset, offsetof(TestVertex, uv));
 
-  EXPECT_EQ(attributes[3].location, 3U);
-  EXPECT_EQ(attributes[3].component_type, sw::ComponentType::UNORM8);
-  EXPECT_EQ(+attributes[3].component_count, 4);
-  EXPECT_EQ(attributes[3].offset, offsetof(TestVertex, color));
+  EXPECT_EQ(attributes.at(3).location, 3U);
+  EXPECT_EQ(attributes.at(3).component_type, sw::ComponentType::UNORM8);
+  EXPECT_EQ(+attributes.at(3).component_count, 4);
+  EXPECT_EQ(attributes.at(3).offset, offsetof(TestVertex, color));
 }
 
 TEST(VertexLayoutTest, find_returns_attribute_by_location)

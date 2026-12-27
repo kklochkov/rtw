@@ -4,7 +4,6 @@ load("//:cc_defs.bzl", "cc_binary_with_fixed_point")
 cc_binary(
     name = "rasterisation_becnhmark",
     srcs = ["rasterisation_benchmark.cpp"],
-    tags = ["no-clang-tidy"],
     deps = [
         "//math",
         "//sw_renderer:core",
@@ -17,7 +16,6 @@ cc_binary(
 cc_binary(
     name = "pipeline_benchmark",
     srcs = ["pipeline_benchmark.cpp"],
-    tags = ["no-clang-tidy"],
     deps = [
         "//math",
         "//stl",
@@ -35,10 +33,7 @@ cc_binary(
 cc_binary_with_fixed_point(
     name = "pipeline_benchmark_fp",
     srcs = ["pipeline_benchmark.cpp"],
-    tags = [
-        "manual",
-        "no-clang-tidy",
-    ],
+    tags = ["manual"],
     deps = [
         "//math",
         "//stl",

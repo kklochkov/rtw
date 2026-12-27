@@ -10,6 +10,7 @@
 #include "sw_renderer/types.h"
 
 #include "stl/span.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -48,8 +49,10 @@ static_assert(sizeof(Vertex) == 32U, "Vertex must be tightly packed for the byte
 
 VertexLayout make_layout()
 {
-  return VertexLayout{{VertexAttribute{POSITION_LOCATION, 0U, ComponentType::FLOAT32, 4U},
-                       VertexAttribute{COLOR_LOCATION, 16U, ComponentType::FLOAT32, 4U}},
+  return VertexLayout{{
+                          VertexAttribute{POSITION_LOCATION, 0U, ComponentType::FLOAT32, 4U},
+                          VertexAttribute{COLOR_LOCATION, 16U, ComponentType::FLOAT32, 4U},
+                      },
                       sizeof(Vertex)};
 }
 
@@ -75,8 +78,11 @@ std::vector<Vertex> full_screen_triangle(const Vector4F& color, const float z = 
 /// The full-screen triangle with a distinct colour per vertex (for interpolation tests).
 std::vector<Vertex> full_screen_triangle_rgb()
 {
-  return {make_vertex(-1.0F, -1.0F, 0.0F, RED), make_vertex(3.0F, -1.0F, 0.0F, GREEN),
-          make_vertex(-1.0F, 3.0F, 0.0F, BLUE)};
+  return {
+      make_vertex(-1.0F, -1.0F, 0.0F, RED),
+      make_vertex(3.0F, -1.0F, 0.0F, GREEN),
+      make_vertex(-1.0F, 3.0F, 0.0F, BLUE),
+  };
 }
 
 /// A counter-clockwise (front-facing) triangle fully inside the frustum: clipping leaves it as a single
@@ -89,8 +95,11 @@ std::vector<Vertex> inside_triangle(const float z = 0.0F)
 /// A triangle entirely behind the near plane (NDC z < -1): the clipper rejects it completely.
 std::vector<Vertex> behind_near_triangle()
 {
-  return {make_vertex(-0.5F, -0.5F, -2.0F, RED), make_vertex(0.0F, 0.5F, -2.0F, RED),
-          make_vertex(0.5F, -0.5F, -2.0F, RED)};
+  return {
+      make_vertex(-0.5F, -0.5F, -2.0F, RED),
+      make_vertex(0.0F, 0.5F, -2.0F, RED),
+      make_vertex(0.5F, -0.5F, -2.0F, RED),
+  };
 }
 
 PipelineState make_state()
@@ -157,14 +166,14 @@ public:
   {
     VertexShaderOutput out;
     out.position = input.attribute(POSITION_LOCATION);
-    out.varyings[0U] = input.attribute(COLOR_LOCATION);
+    rtw::stl::at_unsafe(out.varyings, 0U) = input.attribute(COLOR_LOCATION);
     return out;
   }
 
   FragmentShaderOutput fragment(const DynamicVaryings& varyings, const FragmentContext& /*context*/) const override
   {
     FragmentShaderOutput out;
-    out.color = varyings[0U];
+    out.color = rtw::stl::at_unsafe(varyings, 0U);
     return out;
   }
 };
@@ -196,13 +205,14 @@ public:
   {
     VertexShaderOutput out;
     out.position = input.attribute(POSITION_LOCATION);
-    out.varyings[0U] = Vector4F{static_cast<single_precision>(context.instance_id), 0.0F, 0.0F, 0.0F};
+    rtw::stl::at_unsafe(out.varyings, 0U) =
+        Vector4F{static_cast<single_precision>(context.instance_id), 0.0F, 0.0F, 0.0F};
     return out;
   }
 
   FragmentShaderOutput fragment(const DynamicVaryings& varyings, const FragmentContext& /*context*/) const override
   {
-    const auto instance_id = static_cast<std::uint32_t>(varyings[0U].x());
+    const auto instance_id = static_cast<std::uint32_t>(rtw::stl::at_unsafe(varyings, 0U).x());
     FragmentShaderOutput out;
     switch (instance_id)
     {
@@ -641,7 +651,7 @@ TEST(Pipeline, polygon_mode_selects_fill_wireframe_or_points)
     {
       for (std::size_t x = 0U; x < DIM; ++x)
       {
-        mask[(y * DIM) + x] = framebuffer.color_buffer().pixel(x, y) != Color{};
+        mask.at((y * DIM) + x) = framebuffer.color_buffer().pixel(x, y) != Color{};
       }
     }
     return mask;
@@ -676,7 +686,7 @@ TEST(Pipeline, polygon_mode_selects_fill_wireframe_or_points)
   bool fill_has_interior_pixel = false;
   for (std::size_t i = 0U; i < fill_mask.size(); ++i)
   {
-    if (fill_mask[i] && !line_mask[i])
+    if (fill_mask.at(i) && !line_mask.at(i))
     {
       fill_has_interior_pixel = true;
       break;

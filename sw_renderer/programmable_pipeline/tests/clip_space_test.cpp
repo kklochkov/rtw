@@ -4,6 +4,8 @@
 
 #include "math/vector.h"
 
+#include "stl/utility.h"
+
 #include <gtest/gtest.h>
 
 namespace rtw::sw_renderer
@@ -16,7 +18,7 @@ ClipVertex<single_precision> make_clip_vertex(const float x, const float y, cons
 {
   ClipVertex<single_precision> vertex;
   vertex.position = math::Vector4<single_precision>{x, y, z, w};
-  vertex.varyings[0] = math::Vector4<single_precision>{varying, 0.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(vertex.varyings, 0) = math::Vector4<single_precision>{varying, 0.0F, 0.0F, 0.0F};
   return vertex;
 }
 
@@ -59,8 +61,9 @@ TEST(ClipSpace, interpolates_varyings)
   const auto result = clip(v0, v1, v2);
 
   ASSERT_EQ(result.size(), 4U);
-  EXPECT_FLOAT_EQ(result[1].position[0], 1.0F);
-  EXPECT_FLOAT_EQ(result[1].varyings[0][0], 15.0F);
+  const auto& clipped_vertex = rtw::stl::at_unsafe(result, 1);
+  EXPECT_FLOAT_EQ(clipped_vertex.position[0], 1.0F);
+  EXPECT_FLOAT_EQ(rtw::stl::at_unsafe(clipped_vertex.varyings, 0)[0], 15.0F);
 }
 
 } // namespace

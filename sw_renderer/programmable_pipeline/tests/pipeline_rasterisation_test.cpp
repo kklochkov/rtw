@@ -1,5 +1,7 @@
 #include "sw_renderer/programmable_pipeline/pipeline_rasterisation.h"
 
+#include "stl/utility.h"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -40,9 +42,9 @@ TEST(PipelineRasterisation, fill_triangle_bbox_affine_interpolation)
   RegisterFile<single_precision, 1U> varyings0;
   RegisterFile<single_precision, 1U> varyings1;
   RegisterFile<single_precision, 1U> varyings2;
-  varyings0[0U] = Vector4F{10.0F, 10.0F, 0.0F, 0.0F};
-  varyings1[0U] = Vector4F{20.0F, 10.0F, 0.0F, 0.0F};
-  varyings2[0U] = Vector4F{15.0F, 20.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings0, 0U) = Vector4F{10.0F, 10.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings1, 0U) = Vector4F{20.0F, 10.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings2, 0U) = Vector4F{15.0F, 20.0F, 0.0F, 0.0F};
 
   std::size_t pixel_count = 0;
   fill_triangle_bbox(p0, p1, p2, varyings0, varyings1, varyings2, math::BoundingBoxI{0, 0, 1'023, 1'023},
@@ -52,8 +54,8 @@ TEST(PipelineRasterisation, fill_triangle_bbox_affine_interpolation)
                        ++pixel_count;
                        const auto expected_x = static_cast<single_precision>(p.x()) + 0.5F;
                        const auto expected_y = static_cast<single_precision>(p.y()) + 0.5F;
-                       EXPECT_NEAR(varyings[0U].x(), expected_x, 0.05F);
-                       EXPECT_NEAR(varyings[0U].y(), expected_y, 0.05F);
+                       EXPECT_NEAR(rtw::stl::at_unsafe(varyings, 0U).x(), expected_x, 0.05F);
+                       EXPECT_NEAR(rtw::stl::at_unsafe(varyings, 0U).y(), expected_y, 0.05F);
                        EXPECT_NEAR(window_z, expected_x, 0.05F);
                        EXPECT_NEAR(inv_w, 1.0F, 0.05F);
                      });
@@ -71,9 +73,9 @@ TEST(PipelineRasterisation, fill_triangle_bbox_perspective_correct_constant)
   RegisterFile<single_precision, 1U> varyings0;
   RegisterFile<single_precision, 1U> varyings1;
   RegisterFile<single_precision, 1U> varyings2;
-  varyings0[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
-  varyings1[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
-  varyings2[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings0, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings1, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings2, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
 
   std::size_t pixel_count = 0;
   fill_triangle_bbox(p0, p1, p2, varyings0, varyings1, varyings2, math::BoundingBoxI{0, 0, 1'023, 1'023},
@@ -81,10 +83,10 @@ TEST(PipelineRasterisation, fill_triangle_bbox_perspective_correct_constant)
                                     single_precision, single_precision inv_w)
                      {
                        ++pixel_count;
-                       EXPECT_NEAR(varyings[0U].x(), CONSTANT, 1e-3F);
-                       EXPECT_NEAR(varyings[0U].y(), CONSTANT, 1e-3F);
-                       EXPECT_NEAR(varyings[0U].z(), CONSTANT, 1e-3F);
-                       EXPECT_NEAR(varyings[0U].w(), CONSTANT, 1e-3F);
+                       EXPECT_NEAR(rtw::stl::at_unsafe(varyings, 0U).x(), CONSTANT, 1e-3F);
+                       EXPECT_NEAR(rtw::stl::at_unsafe(varyings, 0U).y(), CONSTANT, 1e-3F);
+                       EXPECT_NEAR(rtw::stl::at_unsafe(varyings, 0U).z(), CONSTANT, 1e-3F);
+                       EXPECT_NEAR(rtw::stl::at_unsafe(varyings, 0U).w(), CONSTANT, 1e-3F);
                        EXPECT_GT(inv_w, 0.0F);
                      });
 
@@ -107,7 +109,7 @@ TEST(PipelineRasterisation, fill_triangle_bbox_shared_edge_back_facing_single_co
 
   const auto accumulate =
       [&coverage](const Point2I& p, const RegisterFile<single_precision, 1U>&, single_precision, single_precision)
-  { ++coverage[static_cast<std::size_t>((p.y() * GRID) + p.x())]; };
+  { ++coverage.at(static_cast<std::size_t>((static_cast<std::int64_t>(p.y()) * GRID) + p.x())); };
 
   fill_triangle_bbox(tl, br, tr, varyings0, varyings1, varyings2, math::BoundingBoxI{0, 0, 1'023, 1'023}, accumulate);
   fill_triangle_bbox(tl, bl, br, varyings0, varyings1, varyings2, math::BoundingBoxI{0, 0, 1'023, 1'023}, accumulate);
@@ -150,8 +152,8 @@ TEST(PipelineRasterisation, draw_line_varyings_perspective_correct_constant)
   constexpr single_precision CONSTANT{7.0F};
   RegisterFile<single_precision, 1U> varyings0;
   RegisterFile<single_precision, 1U> varyings1;
-  varyings0[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
-  varyings1[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings0, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings1, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
 
   std::size_t pixel_count = 0;
   draw_line_varyings(
@@ -159,13 +161,14 @@ TEST(PipelineRasterisation, draw_line_varyings_perspective_correct_constant)
       [&](const Point2I&, const RegisterFile<single_precision, 1U>& varyings, single_precision, single_precision inv_w)
       {
         ++pixel_count;
-        EXPECT_NEAR(varyings[0U].x(), CONSTANT, 1e-3F);
+        EXPECT_NEAR(rtw::stl::at_unsafe(varyings, 0U).x(), CONSTANT, 1e-3F);
         EXPECT_GT(inv_w, 0.0F);
       });
 
   EXPECT_GT(pixel_count, 0U);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(PipelineRasterisation, draw_line_varyings_bresenham_matches_dda)
 {
   const Vector4F p0{10.0F, 20.0F, 0.2F, 1.0F};
@@ -173,8 +176,8 @@ TEST(PipelineRasterisation, draw_line_varyings_bresenham_matches_dda)
 
   RegisterFile<single_precision, 1U> varyings0;
   RegisterFile<single_precision, 1U> varyings1;
-  varyings0[0U] = Vector4F{1.0F, 0.0F, 0.0F, 0.0F};
-  varyings1[0U] = Vector4F{0.0F, 1.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings0, 0U) = Vector4F{1.0F, 0.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings1, 0U) = Vector4F{0.0F, 1.0F, 0.0F, 0.0F};
 
   struct Sample
   {
@@ -189,24 +192,25 @@ TEST(PipelineRasterisation, draw_line_varyings_bresenham_matches_dda)
   draw_line_varyings(
       p0, p1, varyings0, varyings1, math::BoundingBoxI{0, 0, 1'023, 1'023},
       [&bresenham](const Point2I& p, const RegisterFile<single_precision, 1U>& varyings, single_precision window_z,
-                   single_precision inv_w) { bresenham.push_back({p, varyings[0U], window_z, inv_w}); },
+                   single_precision inv_w)
+      { bresenham.push_back({p, rtw::stl::at_unsafe(varyings, 0U), window_z, inv_w}); },
       LineRaster::BRESENHAM);
   draw_line_varyings(
       p0, p1, varyings0, varyings1, math::BoundingBoxI{0, 0, 1'023, 1'023},
       [&dda](const Point2I& p, const RegisterFile<single_precision, 1U>& varyings, single_precision window_z,
-             single_precision inv_w) { dda.push_back({p, varyings[0U], window_z, inv_w}); },
+             single_precision inv_w) { dda.push_back({p, rtw::stl::at_unsafe(varyings, 0U), window_z, inv_w}); },
       LineRaster::DDA);
 
   ASSERT_EQ(bresenham.size(), dda.size());
   ASSERT_FALSE(bresenham.empty());
   for (std::size_t i = 0U; i < bresenham.size(); ++i)
   {
-    EXPECT_EQ(bresenham[i].pixel.x(), dda[i].pixel.x());
-    EXPECT_EQ(bresenham[i].pixel.y(), dda[i].pixel.y());
-    EXPECT_NEAR(bresenham[i].varying.x(), dda[i].varying.x(), 1e-4F);
-    EXPECT_NEAR(bresenham[i].varying.y(), dda[i].varying.y(), 1e-4F);
-    EXPECT_NEAR(bresenham[i].window_z, dda[i].window_z, 1e-4F);
-    EXPECT_NEAR(bresenham[i].inv_w, dda[i].inv_w, 1e-4F);
+    EXPECT_EQ(bresenham.at(i).pixel.x(), dda.at(i).pixel.x());
+    EXPECT_EQ(bresenham.at(i).pixel.y(), dda.at(i).pixel.y());
+    EXPECT_NEAR(bresenham.at(i).varying.x(), dda.at(i).varying.x(), 1e-4F);
+    EXPECT_NEAR(bresenham.at(i).varying.y(), dda.at(i).varying.y(), 1e-4F);
+    EXPECT_NEAR(bresenham.at(i).window_z, dda.at(i).window_z, 1e-4F);
+    EXPECT_NEAR(bresenham.at(i).inv_w, dda.at(i).inv_w, 1e-4F);
   }
 }
 
@@ -235,7 +239,7 @@ TEST(PipelineRasterisation, draw_point_varyings_covers_vertex)
   std::vector<Point2I> pixels;
   const Vector4F p{15.0F, 25.0F, 0.5F, 0.5F};
   RegisterFile<single_precision, 2U> varyings;
-  varyings[1U] = Vector4F{1.0F, 2.0F, 3.0F, 4.0F};
+  rtw::stl::at_unsafe(varyings, 1U) = Vector4F{1.0F, 2.0F, 3.0F, 4.0F};
 
   single_precision seen_window_z{0};
   single_precision seen_inv_w{0};
@@ -247,7 +251,7 @@ TEST(PipelineRasterisation, draw_point_varyings_covers_vertex)
                         pixels.push_back(pixel);
                         seen_window_z = window_z;
                         seen_inv_w = inv_w;
-                        seen_varying = v[1U];
+                        seen_varying = rtw::stl::at_unsafe(v, 1U);
                       });
 
   ASSERT_EQ(pixels.size(), 1U);

@@ -50,9 +50,9 @@ TEST(Renderer, stats_counts_clipped_triangle_outside_frustum)
 
   // Create a mesh with a single face far outside the frustum (behind the camera, z > 0).
   Mesh mesh;
-  mesh.vertices.push_back(Point3F{1000.0F, 1000.0F, 1000.0F});
-  mesh.vertices.push_back(Point3F{1001.0F, 1000.0F, 1000.0F});
-  mesh.vertices.push_back(Point3F{1000.0F, 1001.0F, 1000.0F});
+  mesh.vertices.emplace_back(1000.0F, 1000.0F, 1000.0F);
+  mesh.vertices.emplace_back(1001.0F, 1000.0F, 1000.0F);
+  mesh.vertices.emplace_back(1000.0F, 1001.0F, 1000.0F);
   mesh.faces.push_back(Face{Index{0U, 1U, 2U}, std::nullopt, std::nullopt, "default"});
   mesh.materials.emplace(
       "default", Material{"default", {}, {}, {}, Color{0xFF'FF'FF'FF}, Color{0xFF'FF'FF'FF}, Color{0xFF'FF'FF'FF}});

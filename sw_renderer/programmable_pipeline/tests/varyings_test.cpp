@@ -4,6 +4,8 @@
 
 #include "math/vector.h"
 
+#include "stl/utility.h"
+
 #include <gtest/gtest.h>
 
 namespace
@@ -17,16 +19,16 @@ using Vec4 = rtw::math::Vector4<single_precision>;
 
 struct TestVaryings : sw::VaryingsBase<TestVaryings, single_precision, 2>
 {
-  Vec3 world_pos() const { return regs[0].xyz(); }
+  Vec3 world_pos() const { return rtw::stl::at_unsafe(regs, 0).xyz(); }
   void set_world_pos(const Vec3& position)
   {
-    regs[0] = Vec4{position.x(), position.y(), position.z(), single_precision{0}};
+    rtw::stl::at_unsafe(regs, 0) = Vec4{position.x(), position.y(), position.z(), single_precision{0}};
   }
 
-  single_precision intensity() const { return regs[1].x(); }
+  single_precision intensity() const { return rtw::stl::at_unsafe(regs, 1).x(); }
   void set_intensity(const single_precision value)
   {
-    regs[1] = Vec4{value, single_precision{0}, single_precision{0}, single_precision{0}};
+    rtw::stl::at_unsafe(regs, 1) = Vec4{value, single_precision{0}, single_precision{0}, single_precision{0}};
   }
 };
 
@@ -47,10 +49,10 @@ TEST(Varyings, accessors_map_to_slots)
   EXPECT_EQ(v.intensity(), 4.0F);
 
   // The accessors are a typed view over the raw register-file slots.
-  EXPECT_EQ(v.regs[0].x(), 1.0F);
-  EXPECT_EQ(v.regs[0].y(), 2.0F);
-  EXPECT_EQ(v.regs[0].z(), 3.0F);
-  EXPECT_EQ(v.regs[1].x(), 4.0F);
+  EXPECT_EQ(rtw::stl::at_unsafe(v.regs, 0).x(), 1.0F);
+  EXPECT_EQ(rtw::stl::at_unsafe(v.regs, 0).y(), 2.0F);
+  EXPECT_EQ(rtw::stl::at_unsafe(v.regs, 0).z(), 3.0F);
+  EXPECT_EQ(rtw::stl::at_unsafe(v.regs, 1).x(), 4.0F);
 }
 
 TEST(Varyings, addition_forwards_to_register_file)

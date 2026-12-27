@@ -35,7 +35,7 @@ constexpr math::Vector<T, N> mix(const math::Vector<T, N>& x, const math::Vector
                                  const math::Vector<T, N>& a) noexcept
 {
   math::Vector<T, N> result{math::UNINITIALIZED};
-  for (std::uint16_t i = 0U; i < x.size(); ++i)
+  for (std::uint16_t i = 0U; i < N; ++i)
   {
     result[i] = mix(x[i], y[i], a[i]);
   }
@@ -57,15 +57,14 @@ constexpr math::Vector<T, N> saturate(const math::Vector<T, N>& value) noexcept
 template <typename T, typename = std::enable_if_t<multiprecision::IS_ARITHMETIC_V<T>>>
 constexpr T step(const T edge, const T x) noexcept
 {
-  constexpr std::array<T, 2U> VALUES = {T{1}, T{0}};
-  return VALUES[static_cast<std::size_t>(x < edge)];
+  return x < edge ? T{0} : T{1};
 }
 
 template <typename T, std::uint16_t N>
 constexpr math::Vector<T, N> step(const math::Vector<T, N>& edge, const math::Vector<T, N>& x) noexcept
 {
   math::Vector<T, N> result{math::UNINITIALIZED};
-  for (std::uint16_t i = 0U; i < edge.size(); ++i)
+  for (std::uint16_t i = 0U; i < N; ++i)
   {
     result[i] = step(edge[i], x[i]);
   }
@@ -76,7 +75,7 @@ template <typename T, std::uint16_t N>
 constexpr math::Vector<T, N> step(const T& edge, const math::Vector<T, N>& x) noexcept
 {
   math::Vector<T, N> result{math::UNINITIALIZED};
-  for (std::uint16_t i = 0U; i < x.size(); ++i)
+  for (std::uint16_t i = 0U; i < N; ++i)
   {
     result[i] = step(edge, x[i]);
   }
@@ -95,7 +94,7 @@ constexpr math::Vector<T, N> smoothstep(const math::Vector<T, N>& edge0, const m
                                         const math::Vector<T, N>& x) noexcept
 {
   math::Vector<T, N> result{math::UNINITIALIZED};
-  for (std::uint16_t i = 0U; i < edge0.size(); ++i)
+  for (std::uint16_t i = 0U; i < N; ++i)
   {
     result[i] = smoothstep(edge0[i], edge1[i], x[i]);
   }
@@ -106,7 +105,7 @@ template <typename T, std::uint16_t N>
 constexpr math::Vector<T, N> smoothstep(const T edge0, const T edge1, const math::Vector<T, N>& x) noexcept
 {
   math::Vector<T, N> result{math::UNINITIALIZED};
-  for (std::uint16_t i = 0U; i < x.size(); ++i)
+  for (std::uint16_t i = 0U; i < N; ++i)
   {
     result[i] = smoothstep(edge0, edge1, x[i]);
   }
