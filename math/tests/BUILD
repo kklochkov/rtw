@@ -21,7 +21,6 @@ cc_test_with_llvm_symbolizer(
         "transform3_test.cpp",
         "vector_test.cpp",
     ],
-    tags = ["no-clang-tidy"],
     deps = [
         "//math",
         "//math:format",

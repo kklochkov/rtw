@@ -710,8 +710,9 @@ TYPED_TEST(Matrix4x4Test, initialize_with_value_ctor)
 
 TYPED_TEST(Matrix4x4Test, init_list_ctor)
 {
-  constexpr TypeParam M{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                        9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   EXPECT_EQ(M.rows(), 4);
   EXPECT_EQ(M.cols(), 4);
 
@@ -721,8 +722,9 @@ TYPED_TEST(Matrix4x4Test, init_list_ctor)
 
 TYPED_TEST(Matrix4x4Test, copy_ctor)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   constexpr TypeParam M2{M1};
   EXPECT_EQ(M2.rows(), 4);
   EXPECT_EQ(M2.cols(), 4);
@@ -783,8 +785,9 @@ TYPED_TEST(Matrix4x4Test, operator_parenthesis)
 
 TYPED_TEST(Matrix4x4Test, operator_parenthesis_const)
 {
-  constexpr TypeParam M{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                        9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   EXPECT_EQ(M(0, 0), 1);
   EXPECT_EQ(M(0, 1), 2);
   EXPECT_EQ(M(1, 0), 5);
@@ -804,8 +807,9 @@ TYPED_TEST(Matrix4x4Test, operator_parenthesis_out_of_range)
 
 TYPED_TEST(Matrix4x4Test, operator_parenthesis_const_out_of_range)
 {
-  constexpr TypeParam M{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                        9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   EXPECT_DEATH(M(4, 0), "");
   EXPECT_DEATH(M(0, 4), "");
 }
@@ -825,8 +829,9 @@ TYPED_TEST(Matrix4x4Test, operator_subscript)
 
 TYPED_TEST(Matrix4x4Test, operator_subscript_const)
 {
-  constexpr TypeParam M{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                        9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   EXPECT_EQ(M[0], 1);
   EXPECT_EQ(M[1], 2);
   EXPECT_EQ(M[2], 3);
@@ -842,8 +847,9 @@ TYPED_TEST(Matrix4x4Test, operator_subscript_out_of_range)
 
 TYPED_TEST(Matrix4x4Test, operator_subscript_const_out_of_range)
 {
-  constexpr TypeParam M{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                        9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   EXPECT_DEATH(M[17], "");
 }
 
@@ -873,8 +879,9 @@ TYPED_TEST(Matrix4x4Test, operator_multiply_equal)
 
 TYPED_TEST(Matrix4x4Test, operator_divide_equal)
 {
-  TypeParam m{2.0F,  4.0F,  6.0F,  8.0F,  10.0F, 12.0F, 14.0F, 16.0F,
-              18.0F, 20.0F, 22.0F, 24.0F, 26.0F, 28.0F, 30.0F, 32.0F};
+  TypeParam m{
+      2.0F, 4.0F, 6.0F, 8.0F, 10.0F, 12.0F, 14.0F, 16.0F, 18.0F, 20.0F, 22.0F, 24.0F, 26.0F, 28.0F, 30.0F, 32.0F,
+  };
   m /= 2;
   EXPECT_THAT(m, ::testing::ElementsAre(1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F,
                                         13.0F, 14.0F, 15.0F, 16.0F));
@@ -882,10 +889,12 @@ TYPED_TEST(Matrix4x4Test, operator_divide_equal)
 
 TYPED_TEST(Matrix4x4Test, operator_plus)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
-  constexpr TypeParam M2{5.0F,  6.0F,  7.0F,  8.0F,  9.0F,  10.0F, 11.0F, 12.0F,
-                         13.0F, 14.0F, 15.0F, 16.0F, 17.0F, 18.0F, 19.0F, 20.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
+  constexpr TypeParam M2{
+      5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F, 17.0F, 18.0F, 19.0F, 20.0F,
+  };
   const auto m3 = M1 + M2;
   EXPECT_EQ(m3.rows(), 4);
   EXPECT_EQ(m3.cols(), 4);
@@ -896,10 +905,12 @@ TYPED_TEST(Matrix4x4Test, operator_plus)
 
 TYPED_TEST(Matrix4x4Test, operator_minus)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
-  constexpr TypeParam M2{5.0F,  6.0F,  7.0F,  8.0F,  9.0F,  10.0F, 11.0F, 12.0F,
-                         13.0F, 14.0F, 15.0F, 16.0F, 17.0F, 18.0F, 19.0F, 20.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
+  constexpr TypeParam M2{
+      5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F, 17.0F, 18.0F, 19.0F, 20.0F,
+  };
   const auto m3 = M1 - M2;
   EXPECT_EQ(m3.rows(), 4);
   EXPECT_EQ(m3.cols(), 4);
@@ -910,10 +921,12 @@ TYPED_TEST(Matrix4x4Test, operator_minus)
 
 TYPED_TEST(Matrix4x4Test, operator_multiply)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
-  constexpr TypeParam M2{5.0F,  6.0F,  7.0F,  8.0F,  9.0F,  10.0F, 11.0F, 12.0F,
-                         13.0F, 14.0F, 15.0F, 16.0F, 17.0F, 18.0F, 19.0F, 20.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
+  constexpr TypeParam M2{
+      5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F, 17.0F, 18.0F, 19.0F, 20.0F,
+  };
   const auto m3 = M1 * M2;
   EXPECT_EQ(m3.rows(), 4);
   EXPECT_EQ(m3.cols(), 4);
@@ -924,8 +937,9 @@ TYPED_TEST(Matrix4x4Test, operator_multiply)
 
 TYPED_TEST(Matrix4x4Test, operator_multiply_scalar)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   const auto m2 = M1 * 2;
   EXPECT_EQ(m2.rows(), 4);
   EXPECT_EQ(m2.cols(), 4);
@@ -936,8 +950,9 @@ TYPED_TEST(Matrix4x4Test, operator_multiply_scalar)
 
 TYPED_TEST(Matrix4x4Test, operator_divide_scalar)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   const auto m2 = M1 / 2;
   EXPECT_EQ(m2.rows(), 4);
   EXPECT_EQ(m2.cols(), 4);
@@ -949,19 +964,23 @@ TYPED_TEST(Matrix4x4Test, operator_divide_scalar)
 
 TYPED_TEST(Matrix4x4Test, operator_equal)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
-  constexpr TypeParam M2{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
+  constexpr TypeParam M2{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   EXPECT_TRUE(M1 == M2);
 }
 
 TYPED_TEST(Matrix4x4Test, operator_not_equal)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
-  constexpr TypeParam M2{5.0F,  6.0F,  7.0F,  8.0F,  9.0F,  10.0F, 11.0F, 12.0F,
-                         13.0F, 14.0F, 15.0F, 16.0F, 17.0F, 18.0F, 19.0F, 20.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
+  constexpr TypeParam M2{
+      5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F, 17.0F, 18.0F, 19.0F, 20.0F,
+  };
   EXPECT_TRUE(M1 != M2);
 }
 
@@ -973,8 +992,9 @@ TYPED_TEST(Matrix4x4Test, identity)
 
 TYPED_TEST(Matrix4x4Test, transpose)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   const auto m2 = rtw::math::transpose(M1);
   EXPECT_THAT(m2, ::testing::ElementsAre(1.0F, 5.0F, 9.0F, 13.0F, 2.0F, 6.0F, 10.0F, 14.0F, 3.0F, 7.0F, 11.0F, 15.0F,
                                          4.0F, 8.0F, 12.0F, 16.0F));
@@ -982,24 +1002,27 @@ TYPED_TEST(Matrix4x4Test, transpose)
 
 TYPED_TEST(Matrix4x4Test, determinant)
 {
-  constexpr TypeParam M{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                        9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   const auto d = rtw::math::determinant(M);
   EXPECT_EQ(d, 0);
 }
 
 TYPED_TEST(Matrix4x4Test, unary_minus)
 {
-  constexpr TypeParam M1{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                         9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M1{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   const auto m2 = -M1;
   EXPECT_THAT(m2, ::testing::ElementsAre(-1, -2, -3, -4, -5, -6, -7, -8, -9, -10, -11, -12, -13, -14, -15, -16));
 }
 
 TYPED_TEST(Matrix4x4Test, minor)
 {
-  constexpr TypeParam M{1.0F, 2.0F,  3.0F,  4.0F,  5.0F,  6.0F,  7.0F,  8.0F,
-                        9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F};
+  constexpr TypeParam M{
+      1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F, 9.0F, 10.0F, 11.0F, 12.0F, 13.0F, 14.0F, 15.0F, 16.0F,
+  };
   auto m = M.minor(0, 0);
   EXPECT_THAT(m, ::testing::ElementsAre(6, 7, 8, 10, 11, 12, 14, 15, 16));
 

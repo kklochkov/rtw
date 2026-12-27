@@ -245,8 +245,10 @@ TYPED_TEST(Matrix5x5Test, inverse)
 {
   constexpr auto IDENTITY = TypeParam::identity();
 
-  constexpr TypeParam A{12.0F, -51.0F, 4.0F, 7.0F,  -2.0F, 6.0F,  167.0F, -68.0F, -3.0F, 5.0F,  -4.0F, 24.0F, -41.0F,
-                        2.0F,  9.0F,   5.0F, -6.0F, 7.0F,  14.0F, -10.0F, -2.0F,  8.0F,  -3.0F, 11.0F, 6.0F};
+  constexpr TypeParam A{
+      12.0F, -51.0F, 4.0F, 7.0F,  -2.0F, 6.0F,  167.0F, -68.0F, -3.0F, 5.0F,  -4.0F, 24.0F, -41.0F,
+      2.0F,  9.0F,   5.0F, -6.0F, 7.0F,  14.0F, -10.0F, -2.0F,  8.0F,  -3.0F, 11.0F, 6.0F,
+  };
 
   const auto identity_default = rtw::math::inverse(A) * A;
   const auto identity_hoseholder = rtw::math::matrix_decomposition::qr::householder::inverse(A) * A;

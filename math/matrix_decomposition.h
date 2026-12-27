@@ -24,9 +24,11 @@ inverse_upper_triangular(const Matrix<T, ROWS, COLS, MEMORY_ORDER>& matrix) noex
     {
       for (std::uint16_t i = 0U; i < row; ++i)
       {
+        // NOLINTNEXTLINE(readability-suspicious-call-argument): Write the (col, row) entry of the upper triangle.
         result(col, row) -= matrix(i, row) * result(col, i);
       }
       assert(matrix(row, row) != T{0});
+      // NOLINTNEXTLINE(readability-suspicious-call-argument): Normalize the same upper-triangular entry.
       result(col, row) /= matrix(row, row);
     }
   }
@@ -199,7 +201,7 @@ decompose(const Matrix<T, ROWS, COLS, MEMORY_ORDER>& matrix) noexcept
       continue; // Skip if the Householder matrix is not defined (denominator is zero).
     }
 
-    const auto h = maybe_h.value();
+    const auto& h = *maybe_h;
     result.r = h * result.r;
     result.q = result.q * h;
   }
@@ -279,6 +281,7 @@ decompose(const Matrix<T, ROWS, COLS, MEMORY_ORDER>& matrix) noexcept
       Matrix<T, ROWS, ROWS, MEMORY_ORDER> g{math::IDENTITY};
       g(col, col) = c;
       g(row, row) = c;
+      // NOLINTNEXTLINE(readability-suspicious-call-argument): Set the upper entry of the rotation.
       g(col, row) = -s;
       g(row, col) = s;
 
@@ -440,6 +443,7 @@ constexpr Matrix<T, ROWS, COLS, MEMORY_ORDER> decompose(const Matrix<T, ROWS, CO
       else
       {
         assert(result(row, row) != T{0});
+        // NOLINTNEXTLINE(readability-suspicious-call-argument): Compute the (col, row) entry of the factor.
         result(col, row) = (matrix(col, row) - sum) / result(row, row);
       }
     }

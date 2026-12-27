@@ -158,7 +158,7 @@ class Matrix
   constexpr static std::array<T, SIZE> from_row_major_data(std::integer_sequence<std::uint16_t, INDEX...> /*index*/,
                                                            const std::array<T, SIZE>& data) noexcept
   {
-    return std::array<T, SIZE>{data[((INDEX % ROWS) * COLS) + (INDEX / ROWS)]...};
+    return std::array<T, SIZE>{stl::at_unsafe(data, ((INDEX % ROWS) * COLS) + (INDEX / ROWS))...};
   }
 
   template <typename... ArgsT>
@@ -176,7 +176,7 @@ class Matrix
   constexpr static std::array<T, SIZE> from_column_major_data(std::integer_sequence<std::uint16_t, INDEX...> /*index*/,
                                                               const std::array<T, SIZE>& data) noexcept
   {
-    return std::array<T, SIZE>{data[((INDEX % COLS) * ROWS) + (INDEX / COLS)]...};
+    return std::array<T, SIZE>{stl::at_unsafe(data, ((INDEX % COLS) * ROWS) + (INDEX / COLS))...};
   }
 
   template <typename... ArgsT>
@@ -567,6 +567,8 @@ public:
       {
         for (std::uint16_t col = 0U; col < COLS; ++col)
         {
+          // The left-hand column selects the right-hand row in matrix multiplication.
+          // NOLINTNEXTLINE(readability-suspicious-call-argument)
           const auto rhs_val = rhs(col, other_col);
           for (std::uint16_t row = 0U; row < ROWS; ++row)
           {

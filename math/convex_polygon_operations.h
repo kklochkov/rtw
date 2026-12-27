@@ -36,7 +36,7 @@ constexpr WindingOrder winding_order(const Point2<T>& v0, const Point2<T>& v1, c
 template <typename T>
 constexpr WindingOrder winding_order(const Triangle2<T>& triangle) noexcept
 {
-  return winding_order(triangle[0U], triangle[1U], triangle[2U]);
+  return winding_order(triangle.at(0U), triangle.at(1U), triangle.at(2U));
 }
 /// @}
 
@@ -88,9 +88,9 @@ constexpr PolygonInfo check_polygon(const ConvexPolygon2<T, CAPACITY>& polygon,
 
   for (std::size_t i = 0U; i < polygon.size(); ++i)
   {
-    const auto v0 = polygon[i];
-    const auto v1 = polygon[(i + 1U) % polygon.size()];
-    const auto v2 = polygon[(i + 2U) % polygon.size()];
+    const auto v0 = polygon.at(i);
+    const auto v1 = polygon.next(i);
+    const auto v2 = polygon.at((i + 2U) % polygon.size());
     const auto current_orientation = triangle_orientation(v0, v1, v2);
     if (is_near_zero(current_orientation, epsilon))
     {

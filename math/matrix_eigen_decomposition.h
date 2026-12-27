@@ -44,7 +44,7 @@ hessenberg(const Matrix<T, ROWS, COLS, MEMORY_ORDER>& matrix) noexcept
       continue; // Skip if the Householder matrix is not defined (denominator is zero).
     }
 
-    const auto h = maybe_h.value();
+    const auto& h = *maybe_h;
     result.h = h * result.h * h; // A = H * A * H
     result.q = result.q * h;
 
@@ -218,8 +218,8 @@ constexpr void inplace_francis_step(Matrix<T, ROWS, COLS, MEMORY_ORDER>& matrix,
     const std::uint16_t start_col = (row != 0U) * (row - 1U);
     inplace_apply_householder_vector_left(matrix, francis_v, row, start_col, n - 1U, m);
 
-    const std::uint16_t start_row = std::min(row + 3U, n - 1U);
-    inplace_apply_householder_vector_right(matrix, francis_v, row, 0U, start_row, m);
+    const std::uint16_t end_row = std::min(row + 3U, n - 1U);
+    inplace_apply_householder_vector_right(matrix, francis_v, row, 0U, end_row, m);
 
     if ((row + 2U) == n)
     {

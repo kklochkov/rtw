@@ -3,6 +3,8 @@
 #include "math/point.h"
 #include "stl/utility.h"
 
+#include <iterator>
+
 namespace rtw::math
 {
 
@@ -123,9 +125,15 @@ public:
   constexpr iterator begin() noexcept { return vertices_.begin(); }
   constexpr const_iterator begin() const noexcept { return vertices_.begin(); }
   constexpr const_iterator cbegin() const noexcept { return vertices_.cbegin(); }
-  constexpr iterator end() noexcept { return vertices_.begin() + size_; }
-  constexpr const_iterator end() const noexcept { return vertices_.begin() + size_; }
-  constexpr const_iterator cend() const noexcept { return vertices_.cbegin() + size_; }
+  constexpr iterator end() noexcept
+  {
+    return std::next(begin(), static_cast<typename StorageType::difference_type>(size_));
+  }
+  constexpr const_iterator end() const noexcept { return cend(); }
+  constexpr const_iterator cend() const noexcept
+  {
+    return std::next(cbegin(), static_cast<typename StorageType::difference_type>(size_));
+  }
 
   constexpr bool is_valid() const noexcept { return size_ >= 3U; }
 
