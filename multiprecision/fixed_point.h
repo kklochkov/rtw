@@ -130,7 +130,7 @@ public:
   constexpr static T MAX_INTEGER = std::numeric_limits<T>::max();
   constexpr static T MIN_INTEGER = std::numeric_limits<T>::min();
   constexpr static T FRACTION_MASK = ONE - 1U;
-  constexpr static T INTEGER_MASK = ~FRACTION_MASK;
+  constexpr static T INTEGER_MASK = static_cast<T>(~static_cast<math::details::UnsignedPromotedT<T>>(FRACTION_MASK));
   constexpr static T PI_INTEGER = math::round_to_nearest_integer(math_constants::PI<double> * ONE);
   constexpr static T PI_2_INTEGER = math::round_to_nearest_integer(math_constants::PI_2<double> * ONE);
   constexpr static T PI_4_INTEGER = math::round_to_nearest_integer(math_constants::PI_4<double> * ONE);
@@ -220,7 +220,7 @@ public:
   template <typename I, std::enable_if_t<std::is_integral_v<I>, ArithmeticType> = ArithmeticType::INTEGRAL>
   constexpr explicit operator I() const noexcept
   {
-    return static_cast<I>(value_ >> FRACTIONAL_BITS);
+    return static_cast<I>(math::details::shift_right_arithmetic(value_, FRACTIONAL_BITS));
   }
 
   template <typename F, std::enable_if_t<std::is_floating_point_v<F>, ArithmeticType> = ArithmeticType::FLOATING_POINT>

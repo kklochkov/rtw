@@ -13,8 +13,8 @@ public:
     {
       return 0.03;
     }
-    else if constexpr ((std::is_same_v<T, rtw::multiprecision::FixedPoint16>)
-                       || (std::is_same_v<T, rtw::multiprecision::FixedPoint32>))
+    else if constexpr (std::is_same_v<T, rtw::multiprecision::FixedPoint16>
+                       || std::is_same_v<T, rtw::multiprecision::FixedPoint32>)
     {
       return 0.0003;
     }
@@ -33,8 +33,8 @@ public:
       // Near boundaries (|value| > 0.9), allow larger error for low-precision types
       return std::abs(value) > 0.9 ? 0.05 : 0.03;
     }
-    else if constexpr ((std::is_same_v<T, rtw::multiprecision::FixedPoint16>)
-                       || (std::is_same_v<T, rtw::multiprecision::FixedPoint32>))
+    else if constexpr (std::is_same_v<T, rtw::multiprecision::FixedPoint16>
+                       || std::is_same_v<T, rtw::multiprecision::FixedPoint32>)
     {
       return 0.0003;
     }
@@ -152,12 +152,12 @@ TYPED_TEST(SignedFixedPointMathTest, round)
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 TYPED_TEST(SignedFixedPointMathTest, sqrt)
 {
-  const auto max = static_cast<double>(rtw::multiprecision::FixedPoint8::max());
-  // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter)
-  for (double i = 0.0; i < max; i += rtw::multiprecision::FixedPoint8::RESOLUTION)
+  using rtw::multiprecision::FixedPoint8;
+  for (int raw = 0; raw < FixedPoint8::MAX_INTEGER; ++raw)
   {
-    const auto result = static_cast<double>(rtw::multiprecision::math::sqrt(TypeParam(i)));
-    const auto expected = std::sqrt(i);
+    const auto value = raw * FixedPoint8::RESOLUTION;
+    const auto result = static_cast<double>(rtw::multiprecision::math::sqrt(TypeParam(value)));
+    const auto expected = std::sqrt(value);
     EXPECT_NEAR(result, expected, TypeParam::RESOLUTION);
   }
 
@@ -190,54 +190,30 @@ TYPED_TEST(SignedFixedPointMathTest, sin_cos)
     EXPECT_NEAR(static_cast<double>(result_cos), expected_cos, this->get_trigonometric_sin_cos_abs_error());
   }
 
-  // Edge cases: exact multiples of PI and PI/2
+  const struct
   {
-    // sin(0) = 0, cos(0) = 1
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::sin(TypeParam(0))), 0.0,
-                this->get_trigonometric_sin_cos_abs_error());
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::cos(TypeParam(0))), 1.0,
-                this->get_trigonometric_sin_cos_abs_error());
-
-    // sin(PI/2) = 1, cos(PI/2) = 0
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::sin(TypeParam::pi_2())), 1.0,
-                this->get_trigonometric_sin_cos_abs_error());
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::cos(TypeParam::pi_2())), 0.0,
-                this->get_trigonometric_sin_cos_abs_error());
-
-    // sin(PI) = 0, cos(PI) = -1
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::sin(TypeParam::pi())), 0.0,
-                this->get_trigonometric_sin_cos_abs_error());
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::cos(TypeParam::pi())), -1.0,
-                this->get_trigonometric_sin_cos_abs_error());
-
-    // sin(2*PI) = 0, cos(2*PI) = 1
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::sin(TypeParam::two_pi())), 0.0,
-                this->get_trigonometric_sin_cos_abs_error());
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::cos(TypeParam::two_pi())), 1.0,
-                this->get_trigonometric_sin_cos_abs_error());
-
-    // Negative angles
-    // sin(-PI/2) = -1, cos(-PI/2) = 0
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::sin(-TypeParam::pi_2())), -1.0,
-                this->get_trigonometric_sin_cos_abs_error());
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::cos(-TypeParam::pi_2())), 0.0,
-                this->get_trigonometric_sin_cos_abs_error());
-  }
-
-  // Large angles (multiple rotations)
+    TypeParam angle;
+    double expected_sin;
+    double expected_cos;
+  } exact_angles[] = {
+      {TypeParam(0), 0.0, 1.0},        {TypeParam::pi_2(), 1.0, 0.0},
+      {TypeParam::pi(), 0.0, -1.0},    {TypeParam::two_pi(), 0.0, 1.0},
+      {-TypeParam::pi_2(), -1.0, 0.0}, {TypeParam(10.0) * TypeParam::two_pi(), 0.0, 1.0},
+  };
+  for (const auto& [angle, expected_sin, expected_cos] : exact_angles)
   {
-    const auto large_angle = TypeParam(10.0) * TypeParam::two_pi(); // 10 full rotations
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::sin(large_angle)), std::sin(10.0 * 2.0 * M_PI),
+    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::sin(angle)), expected_sin,
                 this->get_trigonometric_sin_cos_abs_error());
-    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::cos(large_angle)), std::cos(10.0 * 2.0 * M_PI),
+    EXPECT_NEAR(static_cast<double>(rtw::multiprecision::math::cos(angle)), expected_cos,
                 this->get_trigonometric_sin_cos_abs_error());
   }
 }
 
 TYPED_TEST(SignedFixedPointMathTest, asin_acos)
 {
-  for (double value = -1.0; value <= 1.0; value += 0.01)
+  for (int hundredths = -100; hundredths <= 100; ++hundredths)
   {
+    const auto value = hundredths / 100.0;
     const auto result_asin = rtw::multiprecision::math::asin(TypeParam(value));
     const auto expected_asin = std::asin(value);
     EXPECT_NEAR(static_cast<double>(result_asin), expected_asin, this->get_trigonometric_asin_acos_abs_error(value));
@@ -246,12 +222,26 @@ TYPED_TEST(SignedFixedPointMathTest, asin_acos)
     const auto expected_acos = std::acos(value);
     EXPECT_NEAR(static_cast<double>(result_acos), expected_acos, this->get_trigonometric_asin_acos_abs_error(value));
   }
-  {
-    EXPECT_DEATH(rtw::multiprecision::math::asin(TypeParam(1.1)), "");
-    EXPECT_DEATH(rtw::multiprecision::math::asin(TypeParam(-1.1)), "");
-    EXPECT_DEATH(rtw::multiprecision::math::acos(TypeParam(1.1)), "");
-    EXPECT_DEATH(rtw::multiprecision::math::acos(TypeParam(-1.1)), "");
-  }
+}
+
+TYPED_TEST(SignedFixedPointMathTest, asin_above_domain)
+{
+  EXPECT_DEATH(rtw::multiprecision::math::asin(TypeParam(1.1)), "");
+}
+
+TYPED_TEST(SignedFixedPointMathTest, asin_below_domain)
+{
+  EXPECT_DEATH(rtw::multiprecision::math::asin(TypeParam(-1.1)), "");
+}
+
+TYPED_TEST(SignedFixedPointMathTest, acos_above_domain)
+{
+  EXPECT_DEATH(rtw::multiprecision::math::acos(TypeParam(1.1)), "");
+}
+
+TYPED_TEST(SignedFixedPointMathTest, acos_below_domain)
+{
+  EXPECT_DEATH(rtw::multiprecision::math::acos(TypeParam(-1.1)), "");
 }
 
 TYPED_TEST(SignedFixedPointMathTest, tan)
@@ -263,17 +253,24 @@ TYPED_TEST(SignedFixedPointMathTest, tan)
     const auto expected_tan = std::tan(rad);
     EXPECT_NEAR(static_cast<double>(result_tan), expected_tan, this->get_trigonometric_tan_abs_error(deg));
   }
-  {
-    EXPECT_DEATH(rtw::multiprecision::math::tan(TypeParam::pi_2()), "");
-    EXPECT_DEATH(rtw::multiprecision::math::tan(-TypeParam::pi_2()), "");
-  }
+}
+
+TYPED_TEST(SignedFixedPointMathTest, tan_at_positive_asymptote)
+{
+  EXPECT_DEATH(rtw::multiprecision::math::tan(TypeParam::pi_2()), "");
+}
+
+TYPED_TEST(SignedFixedPointMathTest, tan_at_negative_asymptote)
+{
+  EXPECT_DEATH(rtw::multiprecision::math::tan(-TypeParam::pi_2()), "");
 }
 
 TYPED_TEST(SignedFixedPointMathTest, atan)
 {
   // Test |x| <= 1 (uses Taylor series directly or PI/4 reduction)
-  for (double value = -1.0; value <= 1.0; value += 0.01)
+  for (int hundredths = -100; hundredths <= 100; ++hundredths)
   {
+    const auto value = hundredths / 100.0;
     const auto result_atan = rtw::multiprecision::math::atan(TypeParam(value));
     const auto expected_atan = std::atan(value);
     EXPECT_NEAR(static_cast<double>(result_atan), expected_atan, this->get_trigonometric_sin_cos_abs_error());
@@ -281,8 +278,9 @@ TYPED_TEST(SignedFixedPointMathTest, atan)
 
   // Test |x| > 1 (uses PI/2 reduction: atan(x) = sign(x) * (PI/2 - atan(1/|x|)))
   // This exercises the range reduction code paths for large values
-  for (double value = 1.1; value <= 10.0; value += 0.1)
+  for (int tenths = 11; tenths <= 100; ++tenths)
   {
+    const auto value = tenths / 10.0;
     // Positive values
     {
       const auto result_atan = rtw::multiprecision::math::atan(TypeParam(value));
@@ -317,12 +315,12 @@ TYPED_TEST(SignedFixedPointMathTest, atan)
 
 TYPED_TEST(SignedFixedPointMathTest, atan2)
 {
-  for (double y = -1.0; y <= 1.0; y += 0.01)
+  for (int y = -100; y <= 100; ++y)
   {
-    for (double x = -1.0; x <= 1.0; x += 0.01)
+    for (int x = -100; x <= 100; ++x)
     {
-      const TypeParam fp_y(y);
-      const TypeParam fp_x(x);
+      const TypeParam fp_y(y / 100.0);
+      const TypeParam fp_x(x / 100.0);
       const auto result_atan2 = rtw::multiprecision::math::atan2(fp_y, fp_x);
       // Compare against std::atan2 using the same (possibly quantized) values
       const auto expected_atan2 = std::atan2(static_cast<double>(fp_y), static_cast<double>(fp_x));
@@ -366,12 +364,12 @@ TYPED_TEST(UnsignedFixedPointMathTest, round)
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 TYPED_TEST(UnsignedFixedPointMathTest, sqrt)
 {
-  const auto max = static_cast<double>(rtw::multiprecision::FixedPoint8U::max());
-  // NOLINTNEXTLINE(clang-analyzer-security.FloatLoopCounter)
-  for (double i = 0.0; i < max; i += rtw::multiprecision::FixedPoint8U::RESOLUTION)
+  using rtw::multiprecision::FixedPoint8U;
+  for (int raw = 0; raw < FixedPoint8U::MAX_INTEGER; ++raw)
   {
-    const auto result = static_cast<double>(rtw::multiprecision::math::sqrt(TypeParam(i)));
-    const auto expected = std::sqrt(i);
+    const auto value = raw * FixedPoint8U::RESOLUTION;
+    const auto result = static_cast<double>(rtw::multiprecision::math::sqrt(TypeParam(value)));
+    const auto expected = std::sqrt(value);
     EXPECT_NEAR(result, expected, TypeParam::RESOLUTION);
   }
 
@@ -594,14 +592,14 @@ TEST(FixedPointRemainder, fmod_does_not_round_the_quotient)
   using rtw::multiprecision::RAW_VALUE_CONSTRUCT;
   using rtw::multiprecision::math::fmod;
 
-  constexpr FixedPoint32 divisor{3};
-  constexpr FixedPoint32 dividend{RAW_VALUE_CONSTRUCT, divisor.raw_value() - 1};
-  EXPECT_EQ(fmod(dividend, divisor), dividend);
-  EXPECT_EQ(fmod(-dividend, divisor), -dividend);
+  constexpr FixedPoint32 DIVISOR{3};
+  constexpr FixedPoint32 DIVIDEND{RAW_VALUE_CONSTRUCT, DIVISOR.raw_value() - 1};
+  EXPECT_EQ(fmod(DIVIDEND, DIVISOR), DIVIDEND);
+  EXPECT_EQ(fmod(-DIVIDEND, DIVISOR), -DIVIDEND);
 
-  constexpr FixedPoint32U unsigned_divisor{3};
-  constexpr FixedPoint32U unsigned_dividend{RAW_VALUE_CONSTRUCT, unsigned_divisor.raw_value() - 1};
-  EXPECT_EQ(fmod(unsigned_dividend, unsigned_divisor), unsigned_dividend);
+  constexpr FixedPoint32U UNSIGNED_DIVISOR{3};
+  constexpr FixedPoint32U UNSIGNED_DIVIDEND{RAW_VALUE_CONSTRUCT, UNSIGNED_DIVISOR.raw_value() - 1};
+  EXPECT_EQ(fmod(UNSIGNED_DIVIDEND, UNSIGNED_DIVISOR), UNSIGNED_DIVIDEND);
 }
 
 TYPED_TEST(SignedFixedPointMathTest, classification)

@@ -37,6 +37,8 @@ enum class ArithmeticType : std::uint8_t
 template <typename T>
 class Int
 {
+  using BitWord = math::details::UnsignedPromotedT<T>;
+
   template <typename F>
   constexpr static F get_pow_2_64() noexcept
   {
@@ -137,7 +139,7 @@ public:
 
   constexpr Int& operator<<=(const std::uint32_t shift) noexcept
   {
-    assert(shift < BITS && "Shift amount must be less than bit width");
+    RTW_PRE_UNSAFE(shift < BITS, "Shift amount must be less than bit width");
     if (shift >= LO_BITS)
     {
       hi_ = lo_ << (shift - LO_BITS);
@@ -145,7 +147,7 @@ public:
     }
     else if (shift > 0U)
     {
-      hi_ = static_cast<hi_type>((static_cast<lo_type>(hi_) << shift) | (lo_ >> (LO_BITS - shift)));
+      hi_ = static_cast<hi_type>((static_cast<BitWord>(hi_) << shift) | (static_cast<BitWord>(lo_) >> (LO_BITS - shift)));
       lo_ <<= shift;
     }
     return *this;
@@ -153,44 +155,44 @@ public:
 
   constexpr Int& operator>>=(const std::uint32_t shift) noexcept
   {
-    assert(shift < BITS && "Shift amount must be less than bit width");
+    RTW_PRE_UNSAFE(shift < BITS, "Shift amount must be less than bit width");
     if (shift >= LO_BITS)
     {
-      lo_ = hi_ >> (shift - LO_BITS);
+      lo_ = math::details::shift_right_arithmetic(hi_, shift - LO_BITS);
       if constexpr (std::is_unsigned_v<hi_type>)
       {
         hi_ = hi_type{0U};
       }
       else
       {
-        hi_ >>= (LO_BITS - 1U); // Fill with the sign bit.
+        hi_ = hi_ < 0 ? hi_type{-1} : hi_type{0};
       }
     }
     else if (shift > 0U)
     {
-      lo_ = (lo_ >> shift) | (static_cast<lo_type>(hi_) << (LO_BITS - shift));
-      hi_ >>= shift;
+      lo_ = (static_cast<BitWord>(lo_) >> shift) | (static_cast<BitWord>(hi_) << (LO_BITS - shift));
+      hi_ = math::details::shift_right_arithmetic(hi_, shift);
     }
     return *this;
   }
 
   constexpr Int& operator&=(const Int rhs) noexcept
   {
-    hi_ &= rhs.hi_;
+    hi_ = static_cast<hi_type>(static_cast<BitWord>(hi_) & static_cast<BitWord>(rhs.hi_));
     lo_ &= rhs.lo_;
     return *this;
   }
 
   constexpr Int& operator|=(const Int rhs) noexcept
   {
-    hi_ |= rhs.hi_;
+    hi_ = static_cast<hi_type>(static_cast<BitWord>(hi_) | static_cast<BitWord>(rhs.hi_));
     lo_ |= rhs.lo_;
     return *this;
   }
 
   constexpr Int& operator^=(const Int rhs) noexcept
   {
-    hi_ ^= rhs.hi_;
+    hi_ = static_cast<hi_type>(static_cast<BitWord>(hi_) ^ static_cast<BitWord>(rhs.hi_));
     lo_ ^= rhs.lo_;
     return *this;
   }
@@ -269,7 +271,13 @@ public:
   friend constexpr Int operator&(Int lhs, const Int rhs) noexcept { return lhs &= rhs; }
   friend constexpr Int operator|(Int lhs, const Int rhs) noexcept { return lhs |= rhs; }
   friend constexpr Int operator^(Int lhs, const Int rhs) noexcept { return lhs ^= rhs; }
-  friend constexpr Int operator~(Int lhs) noexcept { return Int{~lhs.hi(), ~lhs.lo()}; }
+  friend constexpr Int operator~(Int lhs) noexcept
+  {
+    return Int{
+        static_cast<hi_type>(~static_cast<BitWord>(lhs.hi_)),
+        static_cast<lo_type>(~static_cast<BitWord>(lhs.lo_)),
+    };
+  }
   /// @}
 
   /// Comparison operators
@@ -374,14 +382,15 @@ private:
     auto remainder = static_cast<lo_type>(high_remainder << shift);
     if (shift != 0U)
     {
-      remainder |= dividend.lo() >> (LO_BITS - shift);
+      remainder |= static_cast<BitWord>(dividend.lo()) >> (LO_BITS - shift);
     }
     const auto high_digit = normalized >> HALF_BITS;
     const auto low_digit = normalized & MASK;
 
-    const auto divide_digit = [&](const lo_type digit) {
-      auto estimate = remainder / high_digit;
-      auto trial_remainder = remainder % high_digit;
+    const auto divide_digit = [&](const lo_type digit)
+    {
+      auto estimate = static_cast<BitWord>(remainder) / high_digit;
+      auto trial_remainder = static_cast<BitWord>(remainder) % high_digit;
       while ((estimate >= BASE) || (estimate * low_digit > (trial_remainder << HALF_BITS) + digit))
       {
         --estimate;
@@ -489,8 +498,9 @@ private:
       {
         // Bring down half a limb at a time so each remainder and next digit fit in one word.
         const auto high_quotient = dividend.hi() / word_divisor;
-        const auto upper = ((dividend.hi() % word_divisor) << HALF_BITS) | (dividend.lo() >> HALF_BITS);
-        const auto lower = ((upper % word_divisor) << HALF_BITS) | (dividend.lo() & HALF_MASK);
+        const auto low = static_cast<BitWord>(dividend.lo());
+        const auto upper = ((static_cast<BitWord>(dividend.hi()) % word_divisor) << HALF_BITS) | (low >> HALF_BITS);
+        const auto lower = ((upper % word_divisor) << HALF_BITS) | (low & HALF_MASK);
         const auto low_quotient = ((upper / word_divisor) << HALF_BITS) | (lower / word_divisor);
         return {Int<U>{static_cast<U>(high_quotient), static_cast<lo_type>(low_quotient)}, lower % word_divisor};
       }
