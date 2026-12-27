@@ -1,6 +1,7 @@
 #include "math/matrix.h"
 #include "math/matrix_decomposition.h"
 #include "math/matrix_operations.h"
+#include "math/tests/typed_test_types.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -16,8 +17,7 @@ template <typename T>
 class Matrix2x2Test : public ::testing::Test
 {};
 
-using Matrix2x2Types =
-    ::testing::Types<rtw::math::Matrix2x2F, rtw::math::Matrix2x2D, rtw::math::Matrix2x2Q16, rtw::math::Matrix2x2Q32>;
+using Matrix2x2Types = rtw::math::tests::SquareMatrixTypes<2>;
 TYPED_TEST_SUITE(Matrix2x2Test, Matrix2x2Types, );
 
 TYPED_TEST(Matrix2x2Test, inverse)
@@ -90,8 +90,7 @@ public:
   }
 };
 
-using Matrix3x3Types =
-    ::testing::Types<rtw::math::Matrix3x3F, rtw::math::Matrix3x3D, rtw::math::Matrix3x3Q16, rtw::math::Matrix3x3Q32>;
+using Matrix3x3Types = rtw::math::tests::SquareMatrixTypes<3>;
 TYPED_TEST_SUITE(Matrix3x3Test, Matrix3x3Types, );
 
 TYPED_TEST(Matrix3x3Test, inverse)
@@ -229,16 +228,11 @@ TYPED_TEST(Matrix3x3Test, cholesky_solve)
   }
 }
 //-----------------------------------------------------------------------------------------
-using Matrix5x5F = rtw::math::Matrix<float, 5, 5>;
-using Matrix5x5D = rtw::math::Matrix<double, 5, 5>;
-using Matrix5x5Q16 = rtw::math::Matrix<rtw::multiprecision::FixedPoint16, 5, 5>;
-using Matrix5x5Q32 = rtw::math::Matrix<rtw::multiprecision::FixedPoint32, 5, 5>;
-
 template <typename T>
 class Matrix5x5Test : public ::testing::Test
 {};
 
-using Matrix5x5Types = ::testing::Types<Matrix5x5F, Matrix5x5D, Matrix5x5Q16, Matrix5x5Q32>;
+using Matrix5x5Types = rtw::math::tests::SquareMatrixTypes<5>;
 TYPED_TEST_SUITE(Matrix5x5Test, Matrix5x5Types, );
 
 TYPED_TEST(Matrix5x5Test, inverse)

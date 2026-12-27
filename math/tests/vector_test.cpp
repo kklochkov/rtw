@@ -1,4 +1,5 @@
 #include "math/format.h" // IWYU pragma: keep
+#include "math/tests/typed_test_types.h"
 #include "math/vector.h"
 #include "math/vector_operations.h"
 
@@ -502,10 +503,7 @@ TEST(Vector, operations_integer)
 template <typename T>
 class SignedFixedPointVectorOpsTest : public ::testing::Test
 {};
-using SignedFixedPointVectorTypes =
-    ::testing::Types<rtw::multiprecision::FixedPoint8, rtw::multiprecision::FixedPoint16,
-                     rtw::multiprecision::FixedPoint32>;
-TYPED_TEST_SUITE(SignedFixedPointVectorOpsTest, SignedFixedPointVectorTypes, );
+TYPED_TEST_SUITE(SignedFixedPointVectorOpsTest, rtw::math::tests::SignedFixedPointTypes, );
 
 TYPED_TEST(SignedFixedPointVectorOpsTest, hadamard)
 {
@@ -563,10 +561,7 @@ TYPED_TEST(SignedFixedPointVectorOpsTest, clamp)
 template <typename T>
 class UnsignedFixedPointVectorOpsTest : public ::testing::Test
 {};
-using UnsignedFixedPointVectorTypes =
-    ::testing::Types<rtw::multiprecision::FixedPoint8U, rtw::multiprecision::FixedPoint16U,
-                     rtw::multiprecision::FixedPoint32U>;
-TYPED_TEST_SUITE(UnsignedFixedPointVectorOpsTest, UnsignedFixedPointVectorTypes, );
+TYPED_TEST_SUITE(UnsignedFixedPointVectorOpsTest, rtw::math::tests::UnsignedFixedPointTypes, );
 
 TYPED_TEST(UnsignedFixedPointVectorOpsTest, min_max_clamp)
 {
