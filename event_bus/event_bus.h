@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <shared_mutex>
@@ -135,6 +136,10 @@ class GenericEventBus
   template <typename EventT, typename CallableT, typename... ArgsT>
   struct EventHandler : public IEventHandler
   {
+    using StoredCallable =
+        std::conditional_t<std::is_lvalue_reference_v<CallableT>,
+                           std::reference_wrapper<std::remove_reference_t<CallableT>>, CallableT>;
+
     template <typename OtherCallableT, typename... OtherArgsT>
     explicit EventHandler(OtherCallableT&& callable, OtherArgsT&&... args)
         : callable(std::forward<OtherCallableT>(callable)), args{std::forward<OtherArgsT>(args)...}
@@ -147,7 +152,7 @@ class GenericEventBus
       std::apply(callable, std::tuple_cat(args, std::make_tuple(static_cast<const EventT&>(event))));
     }
 
-    CallableT callable;
+    StoredCallable callable;
     std::tuple<ArgsT...> args;
   };
 
