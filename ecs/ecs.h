@@ -8,6 +8,7 @@
 #include "stl/static_flat_unordered_set.h"
 #include "stl/static_queue.h"
 #include "stl/static_string.h"
+#include "stl/utility.h"
 
 #include <array>
 #include <cstdint>
@@ -218,7 +219,7 @@ public:
   {
     auto it = entity_id_to_index_.find(entity.id);
     assert(it != entity_id_to_index_.end());
-    return components_[it->second];
+    return stl::at_unsafe(components_, it->second);
   }
 
   /// @pre The entity must have a component in this storage.
@@ -228,7 +229,7 @@ public:
   {
     auto it = entity_id_to_index_.find(entity.id);
     assert(it != entity_id_to_index_.end());
-    return components_[it->second];
+    return stl::at_unsafe(components_, it->second);
   }
 
   ComponentT& operator[](const Entity& entity) noexcept { return get(entity); }
@@ -316,13 +317,13 @@ public:
   template <typename ComponentT>
   ComponentT& get(const Entity& entity) noexcept
   {
-    return get_storage<ComponentT>()[entity];
+    return get_storage<ComponentT>().get(entity);
   }
 
   template <typename ComponentT>
   const ComponentT& get(const Entity& entity) const noexcept
   {
-    return get_storage<ComponentT>()[entity];
+    return get_storage<ComponentT>().get(entity);
   }
 
   template <typename ComponentT>
@@ -340,7 +341,7 @@ private:
   template <typename ComponentT>
   void allocate_storage(const std::size_t max_number_of_entities) noexcept
   {
-    components_storage_[get_component_id<ComponentT>()] =
+    stl::at_unsafe(components_storage_, get_component_id<ComponentT>()) =
         std::make_unique<ComponentStorage<ComponentT>>(max_number_of_entities);
   }
 
@@ -359,7 +360,7 @@ private:
   {
     static_assert((std::is_same_v<ComponentT, ComponentsT> || ...),
                   "ComponentT must be one of the component types defined in ComponentsT.");
-    auto& component_storage = components_storage_[get_component_id<ComponentT>()];
+    auto& component_storage = stl::at_unsafe(components_storage_, get_component_id<ComponentT>());
     return static_cast<ComponentStorage<ComponentT>&>(*component_storage.get());
   }
 
@@ -368,7 +369,7 @@ private:
   {
     static_assert((std::is_same_v<ComponentT, ComponentsT> || ...),
                   "ComponentT must be one of the component types defined in ComponentsT.");
-    const auto& component_storage = components_storage_[get_component_id<ComponentT>()];
+    const auto& component_storage = stl::at_unsafe(components_storage_, get_component_id<ComponentT>());
     return static_cast<const ComponentStorage<ComponentT>&>(*component_storage.get());
   }
 
@@ -415,7 +416,7 @@ public:
   {
     assert(!free_ids_.empty());
 
-    auto& entity = entities_[free_ids_.front().index];
+    auto& entity = stl::at_unsafe(entities_, free_ids_.front().index);
     entity.id = free_ids_.front();
     entity.signature = std::move(signature);
 
@@ -430,7 +431,7 @@ public:
   bool is_valid(const Entity& entity) const noexcept
   {
     const auto index = entity.id.index;
-    return (index < entities_.size()) && (entities_[index].id.generation == entity.id.generation);
+    return (index < entities_.size()) && (stl::at_unsafe(entities_, index).id.generation == entity.id.generation);
   }
 
   /// Destroys the entity, incrementing its generation and returning the slot to the free list.
@@ -449,7 +450,7 @@ public:
     remove_from_group(entity);
 
     {
-      auto& e = entities_[entity.id.index];
+      auto& e = stl::at_unsafe(entities_, entity.id.index);
       ++e.id.generation; // Increment generation to invalidate existing references
 
       free_ids_.push(e.id);
@@ -493,7 +494,7 @@ public:
     {
       return std::nullopt;
     }
-    return entities_[it->second.index];
+    return stl::at_unsafe(entities_, it->second.index);
   }
 
   template <typename FuncT>
@@ -501,7 +502,7 @@ public:
   {
     if (auto it = tag_to_entity_id_.find(tag); it != tag_to_entity_id_.end())
     {
-      std::invoke(std::forward<FuncT>(func), entities_[it->second.index]);
+      std::invoke(std::forward<FuncT>(func), stl::at_unsafe(entities_, it->second.index));
     }
   }
 
@@ -533,14 +534,16 @@ public:
     return (it != entity_id_to_group_.end()) && (it->second == group);
   }
 
+  /// Invokes the same visitor as an lvalue for every entity in the group.
   template <typename FuncT>
   void for_each_entity_in_group(const stl::InplaceStringSmall& group, FuncT&& func) const noexcept
   {
+    auto f = std::forward<FuncT>(func);
     if (auto it = group_to_entity_ids_.find(group); it != group_to_entity_ids_.end())
     {
       for (const auto& entity_id : it->second)
       {
-        std::invoke(std::forward<FuncT>(func), entities_[entity_id.index]);
+        std::invoke(f, stl::at_unsafe(entities_, entity_id.index));
       }
     }
   }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stl/static_contiguous_storage.h"
+#include "stl/utility.h"
 
 namespace rtw::stl
 {
@@ -96,7 +97,7 @@ public:
     const auto last_index = size() - 1U;
     if (index != last_index)
     {
-      storage_[index] = std::move(storage_[last_index]);
+      at_unsafe(storage_, index) = std::move(at_unsafe(storage_, last_index));
     }
     storage_.destruct_at(last_index);
   }
@@ -136,8 +137,8 @@ public:
     return storage_[size() - 1U];
   }
 
-  constexpr reference operator[](const size_type index) noexcept { return storage_[index]; }
-  constexpr const_reference operator[](const size_type index) const noexcept { return storage_[index]; }
+  constexpr reference operator[](const size_type index) noexcept { return at_unsafe(storage_, index); }
+  constexpr const_reference operator[](const size_type index) const noexcept { return at_unsafe(storage_, index); }
 
   constexpr iterator begin() noexcept { return storage_.begin(); }
   constexpr const_iterator begin() const noexcept { return storage_.begin(); }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stl/contiguous_storage_iterator.h"
+#include "stl/utility.h"
 
 #include <array>
 #include <cassert>
@@ -432,13 +433,13 @@ private:
   constexpr storage_type& get_storage(const size_type index) noexcept
   {
     assert(index < Base::capacity());
-    return data_[index];
+    return at_unsafe(data_, index);
   }
 
   constexpr const storage_type& get_storage(const size_type index) const noexcept
   {
     assert(index < Base::capacity());
-    return data_[index];
+    return at_unsafe(data_, index);
   }
 
   alignas(storage_type) std::array<storage_type, CAPACITY> data_{};

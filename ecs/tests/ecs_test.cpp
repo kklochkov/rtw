@@ -82,10 +82,12 @@ using Entity = rtw::ecs::Entity<ComponentType>;
 
 constexpr inline rtw::ecs::EntitySignature<ComponentType> DEFAULT_ENTITY_SIGNATURE{
     ComponentType::TRANSFORM | ComponentType::RIGID_BODY | ComponentType::COLLIDER | ComponentType::SPRITE
-    | ComponentType::MESH | ComponentType::DEBUG | ComponentType::HEALTH | ComponentType::DAMAGE};
+    | ComponentType::MESH | ComponentType::DEBUG | ComponentType::HEALTH | ComponentType::DAMAGE,
+};
 constexpr inline rtw::ecs::SystemSignature<ComponentType> DEFAULT_SYSTEM_SIGNATURE{
     ComponentType::TRANSFORM | ComponentType::RIGID_BODY | ComponentType::COLLIDER | ComponentType::SPRITE
-    | ComponentType::MESH | ComponentType::DEBUG | ComponentType::HEALTH | ComponentType::DAMAGE};
+    | ComponentType::MESH | ComponentType::DEBUG | ComponentType::HEALTH | ComponentType::DAMAGE,
+};
 
 static_assert(ComponentManager::NUMBER_OF_REGISTERED_COMPONENTS == 8U,
               "ComponentManager must have 8 registered components.");
@@ -118,13 +120,114 @@ struct DefaultSystem : public System
   }
 };
 
+void expect_components_present(const ComponentManager& component_manager, const Entity& entity, const bool present)
+{
+  EXPECT_EQ(component_manager.has<Transform>(entity), present);
+  EXPECT_EQ(component_manager.has<Rigidbody>(entity), present);
+  EXPECT_EQ(component_manager.has<Collider>(entity), present);
+  EXPECT_EQ(component_manager.has<Sprite>(entity), present);
+  EXPECT_EQ(component_manager.has<Mesh>(entity), present);
+  EXPECT_EQ(component_manager.has<Debug>(entity), present);
+  EXPECT_EQ(component_manager.has<Health>(entity), present);
+  EXPECT_EQ(component_manager.has<Damage>(entity), present);
+}
+
+void add_components(ComponentManager& component_manager, const Entity& entity, const std::uint32_t base)
+{
+  component_manager.emplace<Transform>(entity, base);
+  component_manager.emplace<Rigidbody>(entity, base + 1U);
+  component_manager.emplace<Collider>(entity, base + 2U);
+  component_manager.emplace<Sprite>(entity, base + 3U);
+  component_manager.emplace<Mesh>(entity, base + 4U);
+  component_manager.emplace<Debug>(entity, base + 5U);
+  component_manager.emplace<Health>(entity, base + 6U);
+  component_manager.emplace<Damage>(entity, base + 7U);
+}
+
+void expect_component_values(ComponentManager& component_manager, const Entity& entity, const std::uint32_t base)
+{
+  EXPECT_EQ(component_manager.get<Transform>(entity).data, base);
+  EXPECT_EQ(component_manager.get<Rigidbody>(entity).data, base + 1U);
+  EXPECT_EQ(component_manager.get<Collider>(entity).data, base + 2U);
+  EXPECT_EQ(component_manager.get<Sprite>(entity).data, base + 3U);
+  EXPECT_EQ(component_manager.get<Mesh>(entity).data, base + 4U);
+  EXPECT_EQ(component_manager.get<Debug>(entity).data, base + 5U);
+  EXPECT_EQ(component_manager.get<Health>(entity).data, base + 6U);
+  EXPECT_EQ(component_manager.get<Damage>(entity).data, base + 7U);
+}
+
+void expect_component_counts(const ComponentManager& component_manager, const std::size_t count)
+{
+  EXPECT_EQ(component_manager.size<Transform>(), count);
+  EXPECT_EQ(component_manager.size<Rigidbody>(), count);
+  EXPECT_EQ(component_manager.size<Collider>(), count);
+  EXPECT_EQ(component_manager.size<Sprite>(), count);
+  EXPECT_EQ(component_manager.size<Mesh>(), count);
+  EXPECT_EQ(component_manager.size<Debug>(), count);
+  EXPECT_EQ(component_manager.size<Health>(), count);
+  EXPECT_EQ(component_manager.size<Damage>(), count);
+}
+
+void expect_population(const EntityManager& entity_manager, const ComponentManager& component_manager,
+                       const std::size_t count)
+{
+  EXPECT_EQ(entity_manager.size(), count);
+  expect_component_counts(component_manager, count);
+  EXPECT_EQ(component_manager.total_size(), 8U * count);
+}
+
+void add_ecs_components(ECSManager& ecs_manager, const Entity& entity, const std::uint32_t base)
+{
+  ecs_manager.emplace_component<Transform>(entity, base);
+  ecs_manager.emplace_component<Rigidbody>(entity, base + 1U);
+  ecs_manager.emplace_component<Collider>(entity, base + 2U);
+  ecs_manager.emplace_component<Sprite>(entity, base + 3U);
+  ecs_manager.emplace_component<Mesh>(entity, base + 4U);
+  ecs_manager.emplace_component<Debug>(entity, base + 5U);
+  ecs_manager.emplace_component<Health>(entity, base + 6U);
+  ecs_manager.emplace_component<Damage>(entity, base + 7U);
+}
+
+void expect_ecs_component_values(ECSManager& ecs_manager, const Entity& entity, const std::uint32_t base)
+{
+  EXPECT_EQ(ecs_manager.get_component<Transform>(entity).data, base);
+  EXPECT_EQ(ecs_manager.get_component<Rigidbody>(entity).data, base + 1U);
+  EXPECT_EQ(ecs_manager.get_component<Collider>(entity).data, base + 2U);
+  EXPECT_EQ(ecs_manager.get_component<Sprite>(entity).data, base + 3U);
+  EXPECT_EQ(ecs_manager.get_component<Mesh>(entity).data, base + 4U);
+  EXPECT_EQ(ecs_manager.get_component<Debug>(entity).data, base + 5U);
+  EXPECT_EQ(ecs_manager.get_component<Health>(entity).data, base + 6U);
+  EXPECT_EQ(ecs_manager.get_component<Damage>(entity).data, base + 7U);
+}
+
+void expect_ecs_component_counts(const ECSManager& ecs_manager, const std::size_t count)
+{
+  EXPECT_EQ(ecs_manager.get_number_of_components<Transform>(), count);
+  EXPECT_EQ(ecs_manager.get_number_of_components<Rigidbody>(), count);
+  EXPECT_EQ(ecs_manager.get_number_of_components<Collider>(), count);
+  EXPECT_EQ(ecs_manager.get_number_of_components<Sprite>(), count);
+  EXPECT_EQ(ecs_manager.get_number_of_components<Mesh>(), count);
+  EXPECT_EQ(ecs_manager.get_number_of_components<Debug>(), count);
+  EXPECT_EQ(ecs_manager.get_number_of_components<Health>(), count);
+  EXPECT_EQ(ecs_manager.get_number_of_components<Damage>(), count);
+}
+
+void expect_population(ECSManager& ecs_manager, const std::size_t count)
+{
+  EXPECT_EQ(ecs_manager.get_number_of_entities(), count);
+  expect_ecs_component_counts(ecs_manager, count);
+  EXPECT_EQ(ecs_manager.get_total_number_of_components(), 8U * count);
+  EXPECT_EQ(ecs_manager.get_system<DefaultSystem>().size(), count);
+}
+
 } // namespace
 
 TEST(EcsTest, log2)
 {
   for (std::uint8_t i = 0U; i < 64U; ++i)
   {
-    EXPECT_EQ(rtw::ecs::details::log2(1U << i), std::log2(1U << i));
+    const auto value = std::uint64_t{1} << i;
+    EXPECT_DOUBLE_EQ(rtw::ecs::details::log2(value), std::log2(value));
   }
 }
 
@@ -169,52 +272,17 @@ TEST(EcsTest, component_manager_add_component)
     const auto entity = entity_manager.create(DEFAULT_ENTITY_SIGNATURE);
     EXPECT_EQ(entity.signature, DEFAULT_ENTITY_SIGNATURE);
 
-    EXPECT_FALSE(component_manager.has<Transform>(entity));
-    EXPECT_FALSE(component_manager.has<Rigidbody>(entity));
-    EXPECT_FALSE(component_manager.has<Collider>(entity));
-    EXPECT_FALSE(component_manager.has<Sprite>(entity));
-    EXPECT_FALSE(component_manager.has<Mesh>(entity));
-    EXPECT_FALSE(component_manager.has<Debug>(entity));
-    EXPECT_FALSE(component_manager.has<Health>(entity));
-    EXPECT_FALSE(component_manager.has<Damage>(entity));
+    expect_components_present(component_manager, entity, false);
 
-    component_manager.emplace<Transform>(entity, 42U + i);
-    component_manager.emplace<Rigidbody>(entity, 43U + i);
-    component_manager.emplace<Collider>(entity, 44U + i);
-    component_manager.emplace<Sprite>(entity, 45U + i);
-    component_manager.emplace<Mesh>(entity, 46U + i);
-    component_manager.emplace<Debug>(entity, 47U + i);
-    component_manager.emplace<Health>(entity, 48U + i);
-    component_manager.emplace<Damage>(entity, 49U + i);
+    add_components(component_manager, entity, 42U + i);
 
-    EXPECT_TRUE(component_manager.has<Transform>(entity));
-    EXPECT_TRUE(component_manager.has<Rigidbody>(entity));
-    EXPECT_TRUE(component_manager.has<Collider>(entity));
-    EXPECT_TRUE(component_manager.has<Sprite>(entity));
-    EXPECT_TRUE(component_manager.has<Mesh>(entity));
-    EXPECT_TRUE(component_manager.has<Debug>(entity));
-    EXPECT_TRUE(component_manager.has<Health>(entity));
-    EXPECT_TRUE(component_manager.has<Damage>(entity));
+    expect_components_present(component_manager, entity, true);
 
-    EXPECT_EQ(component_manager.get<Transform>(entity).data, 42U + i);
-    EXPECT_EQ(component_manager.get<Rigidbody>(entity).data, 43U + i);
-    EXPECT_EQ(component_manager.get<Collider>(entity).data, 44U + i);
-    EXPECT_EQ(component_manager.get<Sprite>(entity).data, 45U + i);
-    EXPECT_EQ(component_manager.get<Mesh>(entity).data, 46U + i);
-    EXPECT_EQ(component_manager.get<Debug>(entity).data, 47U + i);
-    EXPECT_EQ(component_manager.get<Health>(entity).data, 48U + i);
-    EXPECT_EQ(component_manager.get<Damage>(entity).data, 49U + i);
+    expect_component_values(component_manager, entity, 42U + i);
   }
 
   EXPECT_EQ(entity_manager.size(), 10U);
-  EXPECT_EQ(component_manager.size<Transform>(), 10U);
-  EXPECT_EQ(component_manager.size<Rigidbody>(), 10U);
-  EXPECT_EQ(component_manager.size<Collider>(), 10U);
-  EXPECT_EQ(component_manager.size<Sprite>(), 10U);
-  EXPECT_EQ(component_manager.size<Mesh>(), 10U);
-  EXPECT_EQ(component_manager.size<Debug>(), 10U);
-  EXPECT_EQ(component_manager.size<Health>(), 10U);
-  EXPECT_EQ(component_manager.size<Damage>(), 10U);
+  expect_component_counts(component_manager, 10U);
 }
 
 TEST(EcsTest, component_manager_destroy_component)
@@ -230,83 +298,28 @@ TEST(EcsTest, component_manager_destroy_component)
 
     EXPECT_EQ(entity.signature, DEFAULT_ENTITY_SIGNATURE);
 
-    EXPECT_FALSE(component_manager.has<Transform>(entity));
-    EXPECT_FALSE(component_manager.has<Rigidbody>(entity));
-    EXPECT_FALSE(component_manager.has<Collider>(entity));
-    EXPECT_FALSE(component_manager.has<Sprite>(entity));
-    EXPECT_FALSE(component_manager.has<Mesh>(entity));
-    EXPECT_FALSE(component_manager.has<Debug>(entity));
-    EXPECT_FALSE(component_manager.has<Health>(entity));
-    EXPECT_FALSE(component_manager.has<Damage>(entity));
+    expect_components_present(component_manager, entity, false);
 
-    component_manager.emplace<Transform>(entity, 42U + i);
-    component_manager.emplace<Rigidbody>(entity, 43U + i);
-    component_manager.emplace<Collider>(entity, 44U + i);
-    component_manager.emplace<Sprite>(entity, 45U + i);
-    component_manager.emplace<Mesh>(entity, 46U + i);
-    component_manager.emplace<Debug>(entity, 47U + i);
-    component_manager.emplace<Health>(entity, 48U + i);
-    component_manager.emplace<Damage>(entity, 49U + i);
+    add_components(component_manager, entity, 42U + i);
 
-    EXPECT_TRUE(component_manager.has<Transform>(entity));
-    EXPECT_TRUE(component_manager.has<Rigidbody>(entity));
-    EXPECT_TRUE(component_manager.has<Collider>(entity));
-    EXPECT_TRUE(component_manager.has<Sprite>(entity));
-    EXPECT_TRUE(component_manager.has<Mesh>(entity));
-    EXPECT_TRUE(component_manager.has<Debug>(entity));
-    EXPECT_TRUE(component_manager.has<Health>(entity));
-    EXPECT_TRUE(component_manager.has<Damage>(entity));
+    expect_components_present(component_manager, entity, true);
 
-    EXPECT_EQ(component_manager.get<Transform>(entity).data, 42U + i);
-    EXPECT_EQ(component_manager.get<Rigidbody>(entity).data, 43U + i);
-    EXPECT_EQ(component_manager.get<Collider>(entity).data, 44U + i);
-    EXPECT_EQ(component_manager.get<Sprite>(entity).data, 45U + i);
-    EXPECT_EQ(component_manager.get<Mesh>(entity).data, 46U + i);
-    EXPECT_EQ(component_manager.get<Debug>(entity).data, 47U + i);
-    EXPECT_EQ(component_manager.get<Health>(entity).data, 48U + i);
-    EXPECT_EQ(component_manager.get<Damage>(entity).data, 49U + i);
+    expect_component_values(component_manager, entity, 42U + i);
   }
 
-  EXPECT_EQ(entity_manager.size(), 10U);
-  EXPECT_EQ(component_manager.size<Transform>(), 10U);
-  EXPECT_EQ(component_manager.size<Rigidbody>(), 10U);
-  EXPECT_EQ(component_manager.size<Collider>(), 10U);
-  EXPECT_EQ(component_manager.size<Sprite>(), 10U);
-  EXPECT_EQ(component_manager.size<Mesh>(), 10U);
-  EXPECT_EQ(component_manager.size<Debug>(), 10U);
-  EXPECT_EQ(component_manager.size<Health>(), 10U);
-  EXPECT_EQ(component_manager.size<Damage>(), 10U);
-  EXPECT_EQ(component_manager.total_size(), 80U);
-  EXPECT_EQ(entities.size(), 10U);
+  expect_population(entity_manager, component_manager, 10U);
 
   for (const auto entity : entities)
   {
     component_manager.remove(entity);
 
-    EXPECT_FALSE(component_manager.has<Transform>(entity));
-    EXPECT_FALSE(component_manager.has<Rigidbody>(entity));
-    EXPECT_FALSE(component_manager.has<Collider>(entity));
-    EXPECT_FALSE(component_manager.has<Sprite>(entity));
-    EXPECT_FALSE(component_manager.has<Mesh>(entity));
-    EXPECT_FALSE(component_manager.has<Debug>(entity));
-    EXPECT_FALSE(component_manager.has<Health>(entity));
-    EXPECT_FALSE(component_manager.has<Damage>(entity));
+    expect_components_present(component_manager, entity, false);
 
     entity_manager.destroy(entity);
   }
   entities.clear();
 
-  EXPECT_EQ(entity_manager.size(), 0U);
-  EXPECT_EQ(component_manager.size<Transform>(), 0U);
-  EXPECT_EQ(component_manager.size<Rigidbody>(), 0U);
-  EXPECT_EQ(component_manager.size<Collider>(), 0U);
-  EXPECT_EQ(component_manager.size<Sprite>(), 0U);
-  EXPECT_EQ(component_manager.size<Mesh>(), 0U);
-  EXPECT_EQ(component_manager.size<Debug>(), 0U);
-  EXPECT_EQ(component_manager.size<Health>(), 0U);
-  EXPECT_EQ(component_manager.size<Damage>(), 0U);
-  EXPECT_EQ(component_manager.total_size(), 0U);
-  EXPECT_EQ(entities.size(), 0U);
+  expect_population(entity_manager, component_manager, 0U);
 
   for (std::uint32_t i = 0U; i < 10U; ++i)
   {
@@ -315,54 +328,16 @@ TEST(EcsTest, component_manager_destroy_component)
 
     EXPECT_EQ(entity.signature, DEFAULT_ENTITY_SIGNATURE);
 
-    EXPECT_FALSE(component_manager.has<Transform>(entity));
-    EXPECT_FALSE(component_manager.has<Rigidbody>(entity));
-    EXPECT_FALSE(component_manager.has<Collider>(entity));
-    EXPECT_FALSE(component_manager.has<Sprite>(entity));
-    EXPECT_FALSE(component_manager.has<Mesh>(entity));
-    EXPECT_FALSE(component_manager.has<Debug>(entity));
-    EXPECT_FALSE(component_manager.has<Health>(entity));
-    EXPECT_FALSE(component_manager.has<Damage>(entity));
+    expect_components_present(component_manager, entity, false);
 
-    component_manager.emplace<Transform>(entity, 442U + i);
-    component_manager.emplace<Rigidbody>(entity, 443U + i);
-    component_manager.emplace<Collider>(entity, 444U + i);
-    component_manager.emplace<Sprite>(entity, 445U + i);
-    component_manager.emplace<Mesh>(entity, 446U + i);
-    component_manager.emplace<Debug>(entity, 447U + i);
-    component_manager.emplace<Health>(entity, 448U + i);
-    component_manager.emplace<Damage>(entity, 449U + i);
+    add_components(component_manager, entity, 442U + i);
 
-    EXPECT_TRUE(component_manager.has<Transform>(entity));
-    EXPECT_TRUE(component_manager.has<Rigidbody>(entity));
-    EXPECT_TRUE(component_manager.has<Collider>(entity));
-    EXPECT_TRUE(component_manager.has<Sprite>(entity));
-    EXPECT_TRUE(component_manager.has<Mesh>(entity));
-    EXPECT_TRUE(component_manager.has<Debug>(entity));
-    EXPECT_TRUE(component_manager.has<Health>(entity));
-    EXPECT_TRUE(component_manager.has<Damage>(entity));
+    expect_components_present(component_manager, entity, true);
 
-    EXPECT_EQ(component_manager.get<Transform>(entity).data, 442U + i);
-    EXPECT_EQ(component_manager.get<Rigidbody>(entity).data, 443U + i);
-    EXPECT_EQ(component_manager.get<Collider>(entity).data, 444U + i);
-    EXPECT_EQ(component_manager.get<Sprite>(entity).data, 445U + i);
-    EXPECT_EQ(component_manager.get<Mesh>(entity).data, 446U + i);
-    EXPECT_EQ(component_manager.get<Debug>(entity).data, 447U + i);
-    EXPECT_EQ(component_manager.get<Health>(entity).data, 448U + i);
-    EXPECT_EQ(component_manager.get<Damage>(entity).data, 449U + i);
+    expect_component_values(component_manager, entity, 442U + i);
   }
 
-  EXPECT_EQ(entity_manager.size(), 10U);
-  EXPECT_EQ(component_manager.size<Transform>(), 10U);
-  EXPECT_EQ(component_manager.size<Rigidbody>(), 10U);
-  EXPECT_EQ(component_manager.size<Collider>(), 10U);
-  EXPECT_EQ(component_manager.size<Sprite>(), 10U);
-  EXPECT_EQ(component_manager.size<Mesh>(), 10U);
-  EXPECT_EQ(component_manager.size<Debug>(), 10U);
-  EXPECT_EQ(component_manager.size<Health>(), 10U);
-  EXPECT_EQ(component_manager.size<Damage>(), 10U);
-  EXPECT_EQ(component_manager.total_size(), 80U);
-  EXPECT_EQ(entities.size(), 10U);
+  expect_population(entity_manager, component_manager, 10U);
 }
 
 TEST(EcsTest, system_basic)
@@ -401,37 +376,12 @@ TEST(EcsTest, ecs_basic)
 
     EXPECT_EQ(entity.signature, DEFAULT_ENTITY_SIGNATURE);
 
-    ecs_manager.emplace_component<Transform>(entity, 42U + i);
-    ecs_manager.emplace_component<Rigidbody>(entity, 43U + i);
-    ecs_manager.emplace_component<Collider>(entity, 44U + i);
-    ecs_manager.emplace_component<Sprite>(entity, 45U + i);
-    ecs_manager.emplace_component<Mesh>(entity, 46U + i);
-    ecs_manager.emplace_component<Debug>(entity, 47U + i);
-    ecs_manager.emplace_component<Health>(entity, 48U + i);
-    ecs_manager.emplace_component<Damage>(entity, 49U + i);
+    add_ecs_components(ecs_manager, entity, 42U + i);
 
-    EXPECT_EQ(ecs_manager.get_component<Transform>(entity).data, 42U + i);
-    EXPECT_EQ(ecs_manager.get_component<Rigidbody>(entity).data, 43U + i);
-    EXPECT_EQ(ecs_manager.get_component<Collider>(entity).data, 44U + i);
-    EXPECT_EQ(ecs_manager.get_component<Sprite>(entity).data, 45U + i);
-    EXPECT_EQ(ecs_manager.get_component<Mesh>(entity).data, 46U + i);
-    EXPECT_EQ(ecs_manager.get_component<Debug>(entity).data, 47U + i);
-    EXPECT_EQ(ecs_manager.get_component<Health>(entity).data, 48U + i);
-    EXPECT_EQ(ecs_manager.get_component<Damage>(entity).data, 49U + i);
+    expect_ecs_component_values(ecs_manager, entity, 42U + i);
   }
 
-  EXPECT_EQ(ecs_manager.get_number_of_entities(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Transform>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Rigidbody>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Collider>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Sprite>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Mesh>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Debug>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Health>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Damage>(), 10U);
-  EXPECT_EQ(ecs_manager.get_total_number_of_components(), 80U);
-  EXPECT_EQ(ecs_manager.get_system<DefaultSystem>().size(), 10U);
-  EXPECT_EQ(entities.size(), 10U);
+  expect_population(ecs_manager, 10U);
 
   for (const auto entity : entities)
   {
@@ -439,18 +389,7 @@ TEST(EcsTest, ecs_basic)
   }
   entities.clear();
 
-  EXPECT_EQ(ecs_manager.get_number_of_entities(), 0U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Transform>(), 0U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Rigidbody>(), 0U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Collider>(), 0U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Sprite>(), 0U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Mesh>(), 0U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Debug>(), 0U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Health>(), 0U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Damage>(), 0U);
-  EXPECT_EQ(ecs_manager.get_total_number_of_components(), 0U);
-  EXPECT_EQ(ecs_manager.get_system<DefaultSystem>().size(), 0U);
-  EXPECT_EQ(entities.size(), 0U);
+  expect_population(ecs_manager, 0U);
 
   for (std::uint32_t i = 0U; i < 10U; ++i)
   {
@@ -459,37 +398,12 @@ TEST(EcsTest, ecs_basic)
 
     EXPECT_EQ(entity.signature, DEFAULT_ENTITY_SIGNATURE);
 
-    ecs_manager.emplace_component<Transform>(entity, 442U + i);
-    ecs_manager.emplace_component<Rigidbody>(entity, 443U + i);
-    ecs_manager.emplace_component<Collider>(entity, 444U + i);
-    ecs_manager.emplace_component<Sprite>(entity, 445U + i);
-    ecs_manager.emplace_component<Mesh>(entity, 446U + i);
-    ecs_manager.emplace_component<Debug>(entity, 447U + i);
-    ecs_manager.emplace_component<Health>(entity, 448U + i);
-    ecs_manager.emplace_component<Damage>(entity, 449U + i);
+    add_ecs_components(ecs_manager, entity, 442U + i);
 
-    EXPECT_EQ(ecs_manager.get_component<Transform>(entity).data, 442U + i);
-    EXPECT_EQ(ecs_manager.get_component<Rigidbody>(entity).data, 443U + i);
-    EXPECT_EQ(ecs_manager.get_component<Collider>(entity).data, 444U + i);
-    EXPECT_EQ(ecs_manager.get_component<Sprite>(entity).data, 445U + i);
-    EXPECT_EQ(ecs_manager.get_component<Mesh>(entity).data, 446U + i);
-    EXPECT_EQ(ecs_manager.get_component<Debug>(entity).data, 447U + i);
-    EXPECT_EQ(ecs_manager.get_component<Health>(entity).data, 448U + i);
-    EXPECT_EQ(ecs_manager.get_component<Damage>(entity).data, 449U + i);
+    expect_ecs_component_values(ecs_manager, entity, 442U + i);
   }
 
-  EXPECT_EQ(ecs_manager.get_number_of_entities(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Transform>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Rigidbody>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Collider>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Sprite>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Mesh>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Debug>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Health>(), 10U);
-  EXPECT_EQ(ecs_manager.get_number_of_components<Damage>(), 10U);
-  EXPECT_EQ(ecs_manager.get_total_number_of_components(), 80U);
-  EXPECT_EQ(ecs_manager.get_system<DefaultSystem>().size(), 10U);
-  EXPECT_EQ(entities.size(), 10U);
+  expect_population(ecs_manager, 10U);
 
   auto& default_system = ecs_manager.get_system<DefaultSystem>();
   default_system.update(ecs_manager);
@@ -715,12 +629,21 @@ TEST(EcsTest, for_each_entity_in_group)
   // Count entities in GroupA
   std::size_t count_a = 0U;
   std::uint32_t sum_a = 0U;
-  ecs_manager.for_each_entity_in_group("GroupA",
-                                       [&](const Entity& entity)
-                                       {
-                                         ++count_a;
-                                         sum_a += ecs_manager.get_component<Transform>(entity).data;
-                                       });
+  struct GroupVisitor
+  {
+    ECSManager* manager;
+    std::size_t* count;
+    std::uint32_t* sum;
+
+    void operator()(const Entity& entity) const& noexcept
+    {
+      ++*count;
+      *sum += manager->get_component<Transform>(entity).data;
+    }
+
+    void operator()(const Entity& /*entity*/) && noexcept { ADD_FAILURE() << "Group visitors must be reused as lvalues"; }
+  };
+  ecs_manager.for_each_entity_in_group("GroupA", GroupVisitor{&ecs_manager, &count_a, &sum_a});
 
   EXPECT_EQ(count_a, 2U);
   EXPECT_EQ(sum_a, 3U); // 1 + 2
@@ -762,7 +685,7 @@ TEST(EcsTest, get_entity_by_tag)
 
   // Should find the entity
   auto found = ecs_manager.get_entity_by_tag("Player");
-  EXPECT_TRUE(found.has_value());
+  ASSERT_TRUE(found.has_value());
   EXPECT_EQ(found->id, entity.id);
   EXPECT_EQ(ecs_manager.get_component<Transform>(*found).data, 42U);
 
@@ -840,20 +763,24 @@ TEST(EcsTest, system_double_create_death)
 
 namespace
 {
-constexpr inline rtw::ecs::SystemSignature<ComponentType> PARTIAL_SYSTEM_SIGNATURE{ComponentType::TRANSFORM
-                                                                                   | ComponentType::RIGID_BODY};
+constexpr inline rtw::ecs::SystemSignature<ComponentType> PARTIAL_SYSTEM_SIGNATURE{
+    ComponentType::TRANSFORM | ComponentType::RIGID_BODY,
+};
 
 struct PartialSystem : public System
 {
   PartialSystem() noexcept : System{PARTIAL_SYSTEM_SIGNATURE, MAX_NUMBER_OF_ENTITIES_PER_SYSTEM} {}
 };
 
-constexpr inline rtw::ecs::SystemSignature<ComponentType> PHYSICS_SYSTEM_SIGNATURE{ComponentType::TRANSFORM
-                                                                                   | ComponentType::RIGID_BODY};
-constexpr inline rtw::ecs::SystemSignature<ComponentType> RENDER_SYSTEM_SIGNATURE{ComponentType::TRANSFORM
-                                                                                  | ComponentType::SPRITE};
-constexpr inline rtw::ecs::SystemSignature<ComponentType> COMBAT_SYSTEM_SIGNATURE{ComponentType::HEALTH
-                                                                                  | ComponentType::DAMAGE};
+constexpr inline rtw::ecs::SystemSignature<ComponentType> PHYSICS_SYSTEM_SIGNATURE{
+    ComponentType::TRANSFORM | ComponentType::RIGID_BODY,
+};
+constexpr inline rtw::ecs::SystemSignature<ComponentType> RENDER_SYSTEM_SIGNATURE{
+    ComponentType::TRANSFORM | ComponentType::SPRITE,
+};
+constexpr inline rtw::ecs::SystemSignature<ComponentType> COMBAT_SYSTEM_SIGNATURE{
+    ComponentType::HEALTH | ComponentType::DAMAGE,
+};
 
 struct PhysicsSystem : public System
 {

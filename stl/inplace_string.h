@@ -350,7 +350,7 @@ public:
     Base::size_ = std::min(Base::capacity(), str.size());
     for (size_type i = 0U; i < Base::size_; ++i)
     {
-      storage_[i] = at_unsafe(str, i);
+      value(i) = at_unsafe(str, i);
     }
     Base::ensure_null_termination();
   }
