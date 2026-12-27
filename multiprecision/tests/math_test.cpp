@@ -13,6 +13,16 @@ namespace
 
 namespace math = rtw::multiprecision::math;
 
+static_assert(math::details::shift_left_wrapping(std::uint8_t{0x81}, 1U) == 2U);
+static_assert(math::details::shift_left_wrapping(std::int16_t{-3}, 2U) == -12);
+static_assert(math::details::shift_left_wrapping(std::uint64_t{1}, 63U) == 0x8000'0000'0000'0000ULL);
+
+static_assert(math::details::shift_right_arithmetic(std::int16_t{-3}, 1U) == -2);
+static_assert(math::details::shift_right_arithmetic(std::numeric_limits<std::int64_t>::min(), 0U)
+              == std::numeric_limits<std::int64_t>::min());
+static_assert(math::details::shift_right_arithmetic(std::numeric_limits<std::int64_t>::min(), 63U) == -1);
+static_assert(math::details::shift_right_arithmetic(std::uint8_t{0x80}, 7U) == 1U);
+
 // abs: basic correctness
 static_assert(math::abs(std::int32_t{5}) == 5, "abs(5) == 5");
 static_assert(math::abs(std::int32_t{-5}) == 5, "abs(-5) == 5");
@@ -53,11 +63,11 @@ static_assert(math::fmod(0.0, 2.0) == 0.0, "fmod(0, 2) == 0");
 static_assert(math::fmod(5.0, 2.0) > 0.99 && math::fmod(5.0, 2.0) < 1.01, "fmod(5.0, 2.0) ~= 1.0");
 
 // signbit: constexpr validation
-static_assert(math::signbit(std::int32_t{-1}) == true, "signbit(-1) == true");
-static_assert(math::signbit(std::int32_t{0}) == false, "signbit(0) == false");
-static_assert(math::signbit(std::int32_t{1}) == false, "signbit(1) == false");
-static_assert(math::signbit(std::uint32_t{0}) == false, "signbit(uint 0) == false");
-static_assert(math::signbit(std::uint32_t{1}) == false, "signbit(uint 1) == false");
+static_assert(math::signbit(std::int32_t{-1}), "signbit(-1) == true");
+static_assert(!math::signbit(std::int32_t{0}), "signbit(0) == false");
+static_assert(!math::signbit(std::int32_t{1}), "signbit(1) == false");
+static_assert(!math::signbit(std::uint32_t{0}), "signbit(uint 0) == false");
+static_assert(!math::signbit(std::uint32_t{1}), "signbit(uint 1) == false");
 
 } // namespace
 

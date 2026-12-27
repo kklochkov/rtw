@@ -71,14 +71,15 @@ TYPED_TEST(RationalTest, from_floating_point_checks_range_after_reduction)
   constexpr auto DIGITS = std::numeric_limits<Integer>::digits;
   const auto numerator_limit = std::ldexp(1.0, DIGITS);
   const auto smallest_fraction = std::ldexp(1.0, 1 - DIGITS);
-  constexpr auto largest_power_of_two_denominator = Integer{1} << (DIGITS - 1);
+  using Unsigned = rtw::multiprecision::math::details::UnsignedPromotedT<Integer>;
+  constexpr auto LARGEST_POWER_OF_TWO_DENOMINATOR = static_cast<Integer>(Unsigned{1} << (DIGITS - 1U));
 
   EXPECT_EQ(TypeParam::from_floating_point(-numerator_limit).value(), TypeParam{std::numeric_limits<Integer>::min()});
   EXPECT_EQ(TypeParam::from_floating_point(numerator_limit), rtw::stl::Unexpected{RationalError::OVERFLOW});
   EXPECT_EQ(TypeParam::from_floating_point(std::nextafter(-numerator_limit, -std::numeric_limits<double>::infinity())),
             rtw::stl::Unexpected{RationalError::OVERFLOW});
   EXPECT_EQ(TypeParam::from_floating_point(smallest_fraction).value(),
-            (TypeParam{1, largest_power_of_two_denominator}));
+            (TypeParam{1, LARGEST_POWER_OF_TWO_DENOMINATOR}));
   EXPECT_EQ(TypeParam::from_floating_point(smallest_fraction / 2), rtw::stl::Unexpected{RationalError::OVERFLOW});
   EXPECT_EQ(TypeParam::from_floating_point(std::numeric_limits<double>::denorm_min()),
             rtw::stl::Unexpected{RationalError::OVERFLOW});
@@ -159,21 +160,21 @@ TEST(RationalIntermediateTest, explicit_backend_works_with_math_and_formatting)
   using rtw::multiprecision::Rational;
   using rtw::multiprecision::math::pow;
   using SmallRational = Rational<std::int16_t, std::int32_t>;
-  constexpr SmallRational fraction{2, 3};
-  constexpr auto square = pow(fraction, 2);
-  static_assert(square == SmallRational{4, 9});
-  EXPECT_EQ(fmt::format("{}", square), "4/9");
+  constexpr SmallRational FRACTION{2, 3};
+  constexpr auto SQUARE = pow(FRACTION, 2);
+  static_assert(SQUARE == SmallRational{4, 9});
+  EXPECT_EQ(fmt::format("{}", SQUARE), "4/9");
 }
 
 TEST(RationalIntermediateTest, addition_reduces_wide_products_with_a_shared_denominator)
 {
   using rtw::multiprecision::Rational64;
-  constexpr std::int64_t DENOMINATOR = (std::int64_t{1} << 61U) - 1;
-  constexpr Rational64 lhs{DENOMINATOR - 2, DENOMINATOR};
-  constexpr Rational64 rhs{DENOMINATOR - 3, DENOMINATOR};
-  static_assert(lhs.checked_add(rhs).value() == Rational64{2 * DENOMINATOR - 5, DENOMINATOR});
-  static_assert(lhs.checked_subtract(rhs).value() == Rational64{1, DENOMINATOR});
-  static_assert(lhs.checked_subtract(lhs).value() == Rational64{0});
+  constexpr std::int64_t DENOMINATOR = (std::uint64_t{1} << 61U) - 1U;
+  constexpr Rational64 LHS{DENOMINATOR - 2, DENOMINATOR};
+  constexpr Rational64 RHS{DENOMINATOR - 3, DENOMINATOR};
+  static_assert(LHS.checked_add(RHS).value() == Rational64{2 * DENOMINATOR - 5, DENOMINATOR});
+  static_assert(LHS.checked_subtract(RHS).value() == Rational64{1, DENOMINATOR});
+  static_assert(LHS.checked_subtract(LHS).value() == Rational64{0});
 }
 
 TEST(RationalIntermediateTest, integer_scaling_cancels_before_checking_range)
@@ -182,28 +183,28 @@ TEST(RationalIntermediateTest, integer_scaling_cancels_before_checking_range)
   using rtw::multiprecision::RationalError;
   constexpr auto MIN = std::numeric_limits<std::int64_t>::min();
   constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
-  constexpr Rational64 half{1, 2};
-  constexpr Rational64 min{MIN};
-  constexpr Rational64 frequency_period{1'001, 60'000};
-  static_assert(half.checked_multiply(min).value() == Rational64{MIN / 2});
-  static_assert(min.checked_multiply(half).value() == Rational64{MIN / 2});
+  constexpr Rational64 HALF{1, 2};
+  constexpr Rational64 MIN_RATIONAL{MIN};
+  constexpr Rational64 FREQUENCY_PERIOD{1'001, 60'000};
+  static_assert(HALF.checked_multiply(MIN_RATIONAL).value() == Rational64{MIN / 2});
+  static_assert(MIN_RATIONAL.checked_multiply(HALF).value() == Rational64{MIN / 2});
   static_assert(Rational64{MAX, 2}.checked_multiply(Rational64{2}).value() == Rational64{MAX});
-  static_assert(frequency_period.checked_multiply(Rational64{60'000}).value() == Rational64{1'001});
-  static_assert(frequency_period.checked_multiply(Rational64{0}).value() == Rational64{0});
-  static_assert(min.checked_multiply(Rational64{-1}).error() == RationalError::OVERFLOW);
+  static_assert(FREQUENCY_PERIOD.checked_multiply(Rational64{60'000}).value() == Rational64{1'001});
+  static_assert(FREQUENCY_PERIOD.checked_multiply(Rational64{0}).value() == Rational64{0});
+  static_assert(MIN_RATIONAL.checked_multiply(Rational64{-1}).error() == RationalError::OVERFLOW);
 }
 
 TEST(RationalIntermediateTest, reduction_handles_both_sides_of_the_storage_limit)
 {
   using rtw::multiprecision::Rational64;
   using rtw::multiprecision::RationalError;
-  constexpr auto max = std::numeric_limits<std::int64_t>::max();
-  constexpr auto min = std::numeric_limits<std::int64_t>::min();
-  constexpr Rational64 half{1, 2};
-  static_assert(half.checked_add(half).value() == Rational64{1});
-  static_assert(Rational64{max, 2}.checked_add(Rational64{max, 2}).value() == Rational64{max});
-  static_assert(Rational64{min}.checked_divide(Rational64{-2}).value() == Rational64{-(min / 2)});
-  static_assert(Rational64{max}.checked_multiply(Rational64{2}).error() == RationalError::OVERFLOW);
+  constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
+  constexpr auto MIN = std::numeric_limits<std::int64_t>::min();
+  constexpr Rational64 HALF{1, 2};
+  static_assert(HALF.checked_add(HALF).value() == Rational64{1});
+  static_assert(Rational64{MAX, 2}.checked_add(Rational64{MAX, 2}).value() == Rational64{MAX});
+  static_assert(Rational64{MIN}.checked_divide(Rational64{-2}).value() == Rational64{-(MIN / 2)});
+  static_assert(Rational64{MAX}.checked_multiply(Rational64{2}).error() == RationalError::OVERFLOW);
 }
 
 TYPED_TEST(RationalTest, to_floating_point)
@@ -261,45 +262,45 @@ TYPED_TEST(RationalTest, checked_arithmetic_reduces_before_checking_range)
 {
   using Integer = decltype(TypeParam{1}.numerator());
   constexpr auto MAX = std::numeric_limits<Integer>::max();
-  constexpr TypeParam fraction{1, MAX};
+  constexpr TypeParam FRACTION{1, MAX};
 
-  constexpr auto sum = fraction.checked_add(fraction);
-  static_assert(sum.value() == TypeParam{2, MAX});
+  constexpr auto SUM = FRACTION.checked_add(FRACTION);
+  static_assert(SUM.value() == TypeParam{2, MAX});
 
-  constexpr auto difference = fraction.checked_subtract(fraction);
-  static_assert(difference.value() == TypeParam{0});
+  constexpr auto DIFFERENCE = FRACTION.checked_subtract(FRACTION);
+  static_assert(DIFFERENCE.value() == TypeParam{0});
 
-  constexpr auto product = TypeParam{MAX, 2}.checked_multiply(TypeParam{2, MAX});
-  static_assert(product.value() == TypeParam{1});
+  constexpr auto PRODUCT = TypeParam{MAX, 2}.checked_multiply(TypeParam{2, MAX});
+  static_assert(PRODUCT.value() == TypeParam{1});
 }
 
 TYPED_TEST(RationalTest, checked_arithmetic_rejects_unrepresentable_numerator)
 {
   using Integer = decltype(TypeParam{1}.numerator());
-  constexpr TypeParam maximum{std::numeric_limits<Integer>::max()};
-  constexpr TypeParam minimum{std::numeric_limits<Integer>::min()};
-  constexpr TypeParam one{1};
+  constexpr TypeParam MAXIMUM{std::numeric_limits<Integer>::max()};
+  constexpr TypeParam MINIMUM{std::numeric_limits<Integer>::min()};
+  constexpr TypeParam ONE{1};
 
   using rtw::multiprecision::RationalError;
-  static_assert(maximum.checked_add(one).error() == RationalError::OVERFLOW);
-  static_assert(minimum.checked_subtract(one).error() == RationalError::OVERFLOW);
-  static_assert(minimum.checked_multiply(TypeParam{-1}).error() == RationalError::OVERFLOW);
-  EXPECT_EQ(maximum.numerator(), std::numeric_limits<Integer>::max());
-  EXPECT_EQ(minimum.numerator(), std::numeric_limits<Integer>::min());
-  EXPECT_EQ(one.numerator(), 1);
+  static_assert(MAXIMUM.checked_add(ONE).error() == RationalError::OVERFLOW);
+  static_assert(MINIMUM.checked_subtract(ONE).error() == RationalError::OVERFLOW);
+  static_assert(MINIMUM.checked_multiply(TypeParam{-1}).error() == RationalError::OVERFLOW);
+  EXPECT_EQ(MAXIMUM.numerator(), std::numeric_limits<Integer>::max());
+  EXPECT_EQ(MINIMUM.numerator(), std::numeric_limits<Integer>::min());
+  EXPECT_EQ(ONE.numerator(), 1);
 }
 
 TYPED_TEST(RationalTest, checked_arithmetic_rejects_unrepresentable_denominator)
 {
   using Integer = decltype(TypeParam{1}.numerator());
   constexpr auto MAX = std::numeric_limits<Integer>::max();
-  constexpr TypeParam fraction{1, MAX};
-  constexpr TypeParam other{1, MAX - 1};
+  constexpr TypeParam FRACTION{1, MAX};
+  constexpr TypeParam OTHER{1, MAX - 1};
 
   using rtw::multiprecision::RationalError;
-  static_assert(fraction.checked_add(other).error() == RationalError::OVERFLOW);
-  static_assert(fraction.checked_subtract(other).error() == RationalError::OVERFLOW);
-  static_assert(fraction.checked_multiply(other).error() == RationalError::OVERFLOW);
+  static_assert(FRACTION.checked_add(OTHER).error() == RationalError::OVERFLOW);
+  static_assert(FRACTION.checked_subtract(OTHER).error() == RationalError::OVERFLOW);
+  static_assert(FRACTION.checked_multiply(OTHER).error() == RationalError::OVERFLOW);
 }
 
 TYPED_TEST(RationalTest, checked_fraction_normalizes_before_reporting_overflow)
@@ -320,12 +321,12 @@ TYPED_TEST(RationalTest, checked_division_distinguishes_zero_from_overflow)
 {
   using Integer = decltype(TypeParam{1}.numerator());
   using rtw::multiprecision::RationalError;
-  constexpr TypeParam one{1};
-  constexpr TypeParam minimum{std::numeric_limits<Integer>::min()};
+  constexpr TypeParam ONE{1};
+  constexpr TypeParam MINIMUM{std::numeric_limits<Integer>::min()};
 
-  static_assert(one.checked_divide(TypeParam{0}).error() == RationalError::ZERO_DENOMINATOR);
-  static_assert(minimum.checked_divide(TypeParam{-1}).error() == RationalError::OVERFLOW);
-  static_assert(minimum.checked_divide(minimum).value() == one);
+  static_assert(ONE.checked_divide(TypeParam{0}).error() == RationalError::ZERO_DENOMINATOR);
+  static_assert(MINIMUM.checked_divide(TypeParam{-1}).error() == RationalError::OVERFLOW);
+  static_assert(MINIMUM.checked_divide(MINIMUM).value() == ONE);
 }
 
 #if defined(RTW_CONTRACTS_IGNORE) || defined(RTW_CONTRACTS_OBSERVE)
@@ -555,7 +556,7 @@ TYPED_TEST(RationalTest, round)
   EXPECT_EQ(rtw::multiprecision::math::round(TypeParam(-5)), TypeParam(-5));
   EXPECT_EQ(rtw::multiprecision::math::round(TypeParam(0)), TypeParam(0));
   using T = decltype(TypeParam(0).numerator());
-  const auto MAX = std::numeric_limits<T>::max();
+  constexpr auto MAX = std::numeric_limits<T>::max();
   EXPECT_EQ(rtw::multiprecision::math::round(TypeParam(MAX, 2)), TypeParam(MAX / 2 + 1));
 }
 
@@ -595,7 +596,7 @@ TYPED_TEST(RationalTest, pow)
 // =============================================================================
 TEST(RationalDeathTest, division_by_zero)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   const Rational32 a(1, 2);
   const Rational32 zero(0);
   EXPECT_DEATH(a / zero, ".*");
@@ -603,13 +604,13 @@ TEST(RationalDeathTest, division_by_zero)
 
 TEST(RationalDeathTest, construct_zero_denominator)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   EXPECT_DEATH(Rational32(1, 0), ".*");
 }
 
 TEST(RationalDeathTest, min_numerator_negative_odd_denominator)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   // MIN / -odd: result has numerator 2^(N-1) which > MAX, unrepresentable
   EXPECT_DEATH(Rational32(std::numeric_limits<std::int32_t>::min(), -1), ".*");
   EXPECT_DEATH(Rational32(std::numeric_limits<std::int32_t>::min(), -3), ".*");
@@ -617,7 +618,7 @@ TEST(RationalDeathTest, min_numerator_negative_odd_denominator)
 
 TEST(RationalDeathTest, arithmetic_overflow_addition)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   // MAX/1 + 1/1 = (MAX+1)/1 — exceeds int32_t range after normalization
   Rational32 a(std::numeric_limits<std::int32_t>::max(), 1);
   EXPECT_DEATH(a += Rational32(1, 1), ".*");
@@ -625,7 +626,7 @@ TEST(RationalDeathTest, arithmetic_overflow_addition)
 
 TEST(RationalDeathTest, arithmetic_overflow_subtraction)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   // MIN/1 - 1/1 = (MIN-1)/1 — exceeds int32_t range after normalization
   Rational32 a(std::numeric_limits<std::int32_t>::min(), 1);
   EXPECT_DEATH(a -= Rational32(1, 1), ".*");
@@ -633,7 +634,7 @@ TEST(RationalDeathTest, arithmetic_overflow_subtraction)
 
 TEST(RationalDeathTest, arithmetic_overflow_multiplication)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   // (MAX/1) * (2/1) = 2*MAX/1 — exceeds int32_t range
   Rational32 a(std::numeric_limits<std::int32_t>::max(), 1);
   EXPECT_DEATH(a *= Rational32(2, 1), ".*");
@@ -641,7 +642,7 @@ TEST(RationalDeathTest, arithmetic_overflow_multiplication)
 
 TEST(RationalDeathTest, arithmetic_overflow_increment)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   // MAX/1 + 1 — exceeds int32_t range
   Rational32 a(std::numeric_limits<std::int32_t>::max(), 1);
   EXPECT_DEATH(++a, ".*");
@@ -649,7 +650,7 @@ TEST(RationalDeathTest, arithmetic_overflow_increment)
 
 TEST(RationalDeathTest, arithmetic_overflow_decrement)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   // MIN/1 - 1 — exceeds int32_t range
   Rational32 a(std::numeric_limits<std::int32_t>::min(), 1);
   EXPECT_DEATH(--a, ".*");
@@ -657,7 +658,7 @@ TEST(RationalDeathTest, arithmetic_overflow_decrement)
 
 TEST(RationalDeathTest, negate_min_odd_denominator)
 {
-  using Rational32 = rtw::multiprecision::Rational32;
+  using rtw::multiprecision::Rational32;
   // -(MIN/1) requires numerator = -MIN = MAX+1, unrepresentable.
   // MIN/1 is already normalized (gcd(|MIN|,1)=1), and numerator is MIN with odd denominator.
   const Rational32 a(std::numeric_limits<std::int32_t>::min(), 1);

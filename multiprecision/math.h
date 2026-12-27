@@ -1,5 +1,7 @@
 #pragma once
 
+#include "stl/contracts.h"
+
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -9,6 +11,43 @@
 
 namespace rtw::multiprecision::math
 {
+
+namespace details
+{
+// Unary + exposes the same integer promotions as bitwise operators: narrow integers can become signed int.
+// Use its unsigned counterpart to avoid signed shift hazards (e.g. left-shifting a negative value).
+template <typename T>
+using UnsignedPromotedT = std::make_unsigned_t<decltype(+T{})>;
+
+/// @brief Shifts left, discarding bits beyond the width of @p value.
+/// @pre @p shift is less than the bit width of @p value.
+/// @note Conversion back to a signed type follows the platform's C++17 rules.
+template <typename T>
+constexpr T shift_left_wrapping(const T value, const std::uint32_t shift) noexcept
+{
+  RTW_PRE_UNSAFE(shift < std::numeric_limits<std::make_unsigned_t<T>>::digits, "Shift must be less than the value width");
+  return static_cast<T>(static_cast<UnsignedPromotedT<T>>(value) << shift);
+}
+
+/// @brief Shifts right, filling high bits with the sign bit for signed values or zero for unsigned values.
+/// @pre @p shift is less than the bit width of @p value.
+template <typename T>
+constexpr T shift_right_arithmetic(const T value, const std::uint32_t shift) noexcept
+{
+  RTW_PRE_UNSAFE(shift < std::numeric_limits<std::make_unsigned_t<T>>::digits, "Shift must be less than the value width");
+  using UnsignedT = UnsignedPromotedT<T>;
+  if constexpr (std::is_signed_v<T>)
+  {
+    if (value < 0)
+    {
+      // -1 - value is nonnegative even when value is the signed minimum.
+      const auto shifted = static_cast<T>(static_cast<UnsignedT>(-1 - value) >> shift);
+      return static_cast<T>(-1 - shifted);
+    }
+  }
+  return static_cast<T>(static_cast<UnsignedT>(value) >> shift);
+}
+} // namespace details
 
 /// @brief Returns the sign bit of a signed integer.
 /// @tparam T Integral type.
@@ -62,14 +101,14 @@ template <typename T, typename = std::enable_if_t<std::is_integral_v<T> && std::
 constexpr std::int32_t count_leading_zero(const T value) noexcept
 {
   constexpr std::int32_t WORD_SIZE = sizeof(T) * 8U;
-  auto remaining = value;
+  auto remaining = static_cast<details::UnsignedPromotedT<T>>(value);
   auto count = WORD_SIZE;
-  for (auto step = WORD_SIZE / 2; step > 0; step /= 2)
+  for (auto step = static_cast<std::uint32_t>(WORD_SIZE) / 2U; step > 0U; step /= 2U)
   {
     if ((remaining >> step) != 0)
     {
       remaining >>= step;
-      count -= step;
+      count -= static_cast<std::int32_t>(step);
     }
   }
   return count - static_cast<std::int32_t>(remaining != 0);

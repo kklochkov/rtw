@@ -13,9 +13,11 @@ namespace rtw::multiprecision
 template <typename T>
 std::ostream& operator<<(std::ostream& os, const Int<T> value) noexcept
 {
+  using Limb = typename Int<T>::lo_type;
+  // Promote byte limbs so the stream formats their numeric values.
   const auto temp_format = os.flags();
-  os << "0x" << std::hex << std::setw(16) << std::setfill('0') << value.hi() << std::hex << std::setw(16)
-     << std::setfill('0') << value.lo();
+  os << "0x" << std::hex << std::setw(16) << std::setfill('0') << +static_cast<Limb>(value.hi()) << std::hex
+     << std::setw(16) << std::setfill('0') << +value.lo();
   os.flags(temp_format);
   return os;
 }

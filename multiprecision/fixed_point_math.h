@@ -8,6 +8,23 @@
 namespace rtw::multiprecision::math
 {
 
+namespace details
+{
+template <typename T, typename MaskT>
+constexpr T clear_fraction_bits(const T value, const MaskT fraction_mask) noexcept
+{
+  if constexpr (std::is_integral_v<T>)
+  {
+    using UnsignedT = UnsignedPromotedT<T>;
+    return static_cast<T>(static_cast<UnsignedT>(value) & ~static_cast<UnsignedT>(fraction_mask));
+  }
+  else
+  {
+    return value & ~fraction_mask;
+  }
+}
+} // namespace details
+
 /// @brief Returns the absolute value of a signed fixed-point number.
 /// @tparam T Signed underlying integral type.
 /// @tparam FRAC_BITS Number of fractional bits.
@@ -66,7 +83,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> floor(const FixedPoint<T, FRAC_B
 {
   using FixedPoint = FixedPoint<T, FRAC_BITS, SaturationT>;
   // Clear the fractional part and round down
-  return FixedPoint(RAW_VALUE_CONSTRUCT, value.raw_value() & FixedPoint::INTEGER_MASK);
+  return FixedPoint(RAW_VALUE_CONSTRUCT, details::clear_fraction_bits(value.raw_value(), FixedPoint::FRACTION_MASK));
 }
 
 /// @brief Returns the fractional part of a fixed-point number (value - floor(value)).
@@ -88,18 +105,16 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> ceil(const FixedPoint<T, FRAC_BI
   const auto raw = value.raw_value();
 
   // If no fractional part, value is already an integer.
-  if ((raw & FixedPoint::FRACTION_MASK) == 0)
+  if (raw == details::clear_fraction_bits(raw, FixedPoint::FRACTION_MASK))
   {
     return value;
   }
 
   // Has fractional part: round up toward +infinity.
   // Use SaturationT to avoid overflow when raw + FRACTION_MASK exceeds T's range.
-  // Compute mask in SaturationT width (sign/zero extension of FRACTION_MASK from T is insufficient
-  // for unsigned types where zero-extension loses upper bits).
-  constexpr auto WIDE_MASK = ~static_cast<SaturationT>(FixedPoint::FRACTION_MASK);
-  const auto wide = static_cast<SaturationT>(raw) + static_cast<SaturationT>(FixedPoint::FRACTION_MASK);
-  const auto result = wide & WIDE_MASK;
+  constexpr auto WIDE_FRACTION_MASK = static_cast<SaturationT>(FixedPoint::FRACTION_MASK);
+  const auto wide = static_cast<SaturationT>(raw) + WIDE_FRACTION_MASK;
+  const auto result = details::clear_fraction_bits(wide, WIDE_FRACTION_MASK);
 
   if (result > static_cast<SaturationT>(FixedPoint::MAX_INTEGER))
   {
@@ -116,7 +131,7 @@ template <typename T, std::uint8_t FRAC_BITS, typename SaturationT>
 constexpr FixedPoint<T, FRAC_BITS, SaturationT> round(const FixedPoint<T, FRAC_BITS, SaturationT> value) noexcept
 {
   using FixedPoint = FixedPoint<T, FRAC_BITS, SaturationT>;
-  constexpr auto WIDE_MASK = ~static_cast<SaturationT>(FixedPoint::FRACTION_MASK);
+  constexpr auto WIDE_FRACTION_MASK = static_cast<SaturationT>(FixedPoint::FRACTION_MASK);
 
   // Round half away from zero (matching std::round behavior)
   if constexpr (std::is_signed_v<T>)
@@ -126,7 +141,7 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> round(const FixedPoint<T, FRAC_B
     {
       // Use SaturationT to avoid overflow when raw + HALF exceeds T's range.
       const auto wide = static_cast<SaturationT>(raw) + static_cast<SaturationT>(FixedPoint::HALF);
-      const auto result = wide & WIDE_MASK;
+      const auto result = details::clear_fraction_bits(wide, WIDE_FRACTION_MASK);
       if (result > static_cast<SaturationT>(FixedPoint::MAX_INTEGER))
       {
         return FixedPoint::max();
@@ -143,14 +158,15 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> round(const FixedPoint<T, FRAC_B
     // For negative: negate, round as positive, negate back.
     // Use SaturationT to avoid overflow when -raw + HALF exceeds T's range.
     const auto pos = -static_cast<SaturationT>(raw);
-    const auto pos_rounded = (pos + static_cast<SaturationT>(FixedPoint::HALF)) & WIDE_MASK;
+    const auto pos_rounded =
+        details::clear_fraction_bits(pos + static_cast<SaturationT>(FixedPoint::HALF), WIDE_FRACTION_MASK);
     return FixedPoint(RAW_VALUE_CONSTRUCT, static_cast<T>(-pos_rounded));
   }
   else
   {
     // Use SaturationT to avoid overflow when raw + HALF wraps past T's max.
     const auto wide = static_cast<SaturationT>(value.raw_value()) + static_cast<SaturationT>(FixedPoint::HALF);
-    const auto result = wide & WIDE_MASK;
+    const auto result = details::clear_fraction_bits(wide, WIDE_FRACTION_MASK);
     if (result > static_cast<SaturationT>(FixedPoint::MAX_INTEGER))
     {
       return FixedPoint::max();
@@ -188,8 +204,6 @@ template <typename T, std::uint8_t FRAC_BITS, typename SaturationT>
 constexpr FixedPoint<T, FRAC_BITS, SaturationT> sqrt(const FixedPoint<T, FRAC_BITS, SaturationT> value) noexcept
 {
   using FixedPoint = FixedPoint<T, FRAC_BITS, SaturationT>;
-  using UnsignedT = std::make_unsigned_t<T>;
-
   if (value.raw_value() == 0)
   {
     return value;
@@ -202,14 +216,14 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> sqrt(const FixedPoint<T, FRAC_BI
   // Compute a initial guess using the bit width of the value.
   // For a value v, if the highest set bit is at position b, then sqrt(v) ≈ 2^(b/2).
   // This is much closer to the actual sqrt than value/2.
-  const auto leading_zeros = count_leading_zero(static_cast<UnsignedT>(value.raw_value()));
+  const auto leading_zeros = count_leading_zero(static_cast<std::make_unsigned_t<T>>(value.raw_value()));
   const auto bit_width = static_cast<std::int32_t>(FixedPoint::BITS) - leading_zeros;
   // sqrt(2^b) = 2^(b/2), but we need to account for the fractional bits scaling
   // The raw value represents value * 2^FRAC_BITS, so sqrt(raw) = sqrt(value) * 2^(FRAC_BITS/2)
   // We want the result in the same fixed-point format, so we need sqrt(value) * 2^FRAC_BITS
   // Initial guess: 2^((bit_width + FRAC_BITS) / 2)
   const auto guess_shift = (bit_width + static_cast<std::int32_t>(FixedPoint::FRACTIONAL_BITS)) / 2;
-  FixedPoint guess(RAW_VALUE_CONSTRUCT, static_cast<T>(UnsignedT{1} << guess_shift));
+  FixedPoint guess(RAW_VALUE_CONSTRUCT, details::shift_left_wrapping(T{1}, static_cast<std::uint32_t>(guess_shift)));
   FixedPoint previous_guess{};
 
   for (std::uint8_t i = 0U; (i < FixedPoint::FRACTIONAL_BITS) && (guess != previous_guess); ++i)
@@ -685,16 +699,15 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> exp(const FixedPoint<T, FRAC_BIT
     {
       return FixedPoint::max();
     }
-    // Cast to unsigned before left shift to avoid C++17 UB (shifting into the sign bit).
-    using UnsignedT = std::make_unsigned_t<T>;
-    return FixedPoint(RAW_VALUE_CONSTRUCT, static_cast<T>(static_cast<UnsignedT>(exp_r.raw_value()) << k));
+    return FixedPoint(RAW_VALUE_CONSTRUCT,
+                      details::shift_left_wrapping(exp_r.raw_value(), static_cast<std::uint32_t>(k)));
   }
   // k < 0: right shift
   if (k <= -static_cast<std::int32_t>(FixedPoint::BITS))
   {
     return FixedPoint{0};
   }
-  return FixedPoint(RAW_VALUE_CONSTRUCT, exp_r.raw_value() >> (-k));
+  return FixedPoint(RAW_VALUE_CONSTRUCT, details::shift_right_arithmetic(exp_r.raw_value(), static_cast<std::uint32_t>(-k)));
 }
 
 /// Calculate the natural logarithm of a fixed-point number.
@@ -735,14 +748,16 @@ constexpr FixedPoint<T, FRAC_BITS, SaturationT> log(const FixedPoint<T, FRAC_BIT
   // Normalize m to [1, 2): m = x / 2^k
   // In fixed-point: m_raw = raw >> k (if k > 0) or raw << (-k) (if k < 0)
   // But we want m in fixed-point format, so m_raw should represent m * 2^FRAC_BITS
+  using BitWord = details::UnsignedPromotedT<T>;
   FixedPoint m = value;
   if (k > 0)
   {
-    m = FixedPoint(RAW_VALUE_CONSTRUCT, static_cast<T>(raw >> k));
+    m = FixedPoint(RAW_VALUE_CONSTRUCT, static_cast<T>(static_cast<BitWord>(raw) >> static_cast<std::uint32_t>(k)));
   }
   else if (k < 0)
   {
-    m = FixedPoint(RAW_VALUE_CONSTRUCT, static_cast<T>(raw << (-k)));
+    m = FixedPoint(RAW_VALUE_CONSTRUCT,
+                   details::shift_left_wrapping(value.raw_value(), static_cast<std::uint32_t>(-k)));
   }
 
   // Now compute log(m) where m is in [1, 2)

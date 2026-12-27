@@ -1,9 +1,11 @@
 #include "multiprecision/format.h" // IWYU pragma: keep
 #include "multiprecision/int128.h"
+#include "multiprecision/ostream.h"
 
 #include <gtest/gtest.h>
 
 #include <array>
+#include <sstream>
 
 // These aliases are used solely for the purpose of testing of the Int class against the built-in integer types.
 // They should not be used in production code.
@@ -918,6 +920,13 @@ static_assert((-rtw::multiprecision::Int128{0}) == rtw::multiprecision::Int128{0
 // Additional runtime tests
 // =============================================================================
 
+TEST(Int128, stream_formats_byte_limbs_as_hex)
+{
+  std::ostringstream stream;
+  stream << rtw::multiprecision::Int16{-1, 0xABU};
+  EXPECT_EQ(stream.str(), "0x00000000000000ff00000000000000ab");
+}
+
 TEST(Int128, float_roundtrip)
 {
   using rtw::multiprecision::Int128;
@@ -926,14 +935,14 @@ TEST(Int128, float_roundtrip)
   for (std::int64_t v : {0L, 1L, -1L, 42L, -42L, 1'000'000L, -1'000'000L})
   {
     const Int128 original{v};
-    const double as_double = static_cast<double>(original);
+    const auto as_double = static_cast<double>(original);
     const Int128 back{as_double};
     EXPECT_EQ(back, original) << "Roundtrip failed for " << v;
   }
 
   // Large values lose precision through float but should be approximately correct
-  const Int128 large{std::int64_t{1} << 50, 0};
-  const double as_double = static_cast<double>(large);
+  const Int128 large{std::uint64_t{1} << 50U, 0};
+  const auto as_double = static_cast<double>(large);
   const Int128 back{as_double};
   // Within floating-point precision (double has 53 bits of mantissa)
   EXPECT_EQ(back, large);
@@ -1127,21 +1136,21 @@ TEST(Int128, division_across_limb_sizes)
 
   using rtw::multiprecision::Int128U;
   constexpr auto WORD_MAX = std::numeric_limits<std::uint64_t>::max();
-  constexpr Int128U full_limb_divisor{WORD_MAX};
+  constexpr Int128U FULL_LIMB_DIVISOR{WORD_MAX};
   // (2^128 - 1) = (2^64 - 1) * (2^64 + 1).
-  static_assert(Int128U::max() / full_limb_divisor == Int128U{1, 1});
-  static_assert(Int128U::max() % full_limb_divisor == 0);
-  static_assert((Int128U::max() - 1) / full_limb_divisor == Int128U{1, 0});
-  static_assert((Int128U::max() - 1) % full_limb_divisor == Int128U{WORD_MAX - 1});
+  static_assert(Int128U::max() / FULL_LIMB_DIVISOR == Int128U{1, 1});
+  static_assert(Int128U::max() % FULL_LIMB_DIVISOR == 0);
+  static_assert((Int128U::max() - 1) / FULL_LIMB_DIVISOR == Int128U{1, 0});
+  static_assert((Int128U::max() - 1) % FULL_LIMB_DIVISOR == Int128U{WORD_MAX - 1});
 
-  constexpr Int128U limb_base{1, 0};
-  static_assert(Int128U::max() / limb_base == Int128U{WORD_MAX});
-  static_assert(Int128U::max() % limb_base == Int128U{WORD_MAX});
+  constexpr Int128U LIMB_BASE{1, 0};
+  static_assert(Int128U::max() / LIMB_BASE == Int128U{WORD_MAX});
+  static_assert(Int128U::max() % LIMB_BASE == Int128U{WORD_MAX});
 
-  constexpr Int128U divisor_below_power_of_two{(std::uint64_t{1} << 20U) - 1U, WORD_MAX};
+  constexpr Int128U DIVISOR_BELOW_POWER_OF_TWO{(std::uint64_t{1} << 20U) - 1U, WORD_MAX};
   constexpr auto QUOTIENT = std::uint64_t{1} << 44U;
-  static_assert(Int128U::max() / divisor_below_power_of_two == Int128U{QUOTIENT});
-  static_assert(Int128U::max() % divisor_below_power_of_two == Int128U{QUOTIENT - 1U});
+  static_assert(Int128U::max() / DIVISOR_BELOW_POWER_OF_TWO == Int128U{QUOTIENT});
+  static_assert(Int128U::max() % DIVISOR_BELOW_POWER_OF_TWO == Int128U{QUOTIENT - 1U});
 
   const Int128 wide_divisor{1, 1};
   EXPECT_EQ((Int128{2, 1}) / wide_divisor, 1);
@@ -1170,7 +1179,7 @@ TEST(Int128, float_conversion_negative_edge_cases)
 
   // Negative values that fit in double mantissa should roundtrip exactly
   const Int128 neg{-1'000'000};
-  const double neg_dbl = static_cast<double>(neg);
+  const auto neg_dbl = static_cast<double>(neg);
   EXPECT_DOUBLE_EQ(neg_dbl, -1000000.0);
 
   // Values near zero should be exact

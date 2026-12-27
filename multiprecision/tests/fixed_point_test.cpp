@@ -234,10 +234,12 @@ template <typename T>
 class SignedFixedPointTest : public ::testing::Test
 {
 public:
-  constexpr static std::array<float, 10> CTOR_TEST_EXPECTED_FLOAT = {-128.0F, -35.56F, -7.23F, -1.0F,  0.0F,
-                                                                     1.0F,    7.23F,   35.56F, 127.0F, 0.0F};
-  constexpr static std::array<double, 10> CTOR_TEST_EXPECTED_DOUBLE = {-128.0, -35.56, -7.23, -1.0,  0.0,
-                                                                       1.0,    7.23,   35.56, 127.0, 0.0};
+  constexpr static std::array<float, 10> CTOR_TEST_EXPECTED_FLOAT = {
+      -128.0F, -35.56F, -7.23F, -1.0F, 0.0F, 1.0F, 7.23F, 35.56F, 127.0F, 0.0F,
+  };
+  constexpr static std::array<double, 10> CTOR_TEST_EXPECTED_DOUBLE = {
+      -128.0, -35.56, -7.23, -1.0, 0.0, 1.0, 7.23, 35.56, 127.0, 0.0,
+  };
   constexpr static std::array<std::int32_t, 10> CTOR_TEST_EXPECTED_INT32 = {-128, -36, -7, -1, 0, 1, 7, 29, 36, 127};
   constexpr static std::array<std::uint32_t, 10> CTOR_TEST_EXPECTED_UINT32 = {0, 1, 1, 2, 3, 5, 8, 13, 21, 34};
 };
@@ -448,10 +450,12 @@ template <typename T>
 class UnsignedFixedPointTest : public ::testing::Test
 {
 public:
-  constexpr static std::array<float, 10> CTOR_TEST_EXPECTED_FLOAT = {0.0F,   1.0F,   7.23F,  7.89F,  8.0F,
-                                                                     11.29F, 12.19F, 30.06F, 84.17F, 127.0F};
-  constexpr static std::array<double, 10> CTOR_TEST_EXPECTED_DOUBLE = {0.0,   1.0,   7.23,  7.89,  8.0,
-                                                                       11.29, 12.19, 30.06, 84.17, 127.0};
+  constexpr static std::array<float, 10> CTOR_TEST_EXPECTED_FLOAT = {
+      0.0F, 1.0F, 7.23F, 7.89F, 8.0F, 11.29F, 12.19F, 30.06F, 84.17F, 127.0F,
+  };
+  constexpr static std::array<double, 10> CTOR_TEST_EXPECTED_DOUBLE = {
+      0.0, 1.0, 7.23, 7.89, 8.0, 11.29, 12.19, 30.06, 84.17, 127.0,
+  };
   constexpr static std::array<std::uint32_t, 10> CTOR_TEST_EXPECTED_UINT32 = {0, 1, 1, 2, 3, 5, 8, 13, 21, 34};
 };
 
@@ -610,22 +614,24 @@ namespace
 // Reference implementation of the original "promote to the saturation type, then clamp" semantics that
 // FixedPoint::operator+= / operator-= used before the native saturating-add/sub fast path was added for the
 // Int128-backed types. Used to assert the fast path is bit-identical.
-template <typename Fp>
-typename Fp::underlying_type reference_add(const typename Fp::underlying_type a, const typename Fp::underlying_type b)
+template <typename FpT>
+typename FpT::underlying_type reference_add(const typename FpT::underlying_type a,
+                                            const typename FpT::underlying_type b)
 {
-  using Sat = typename Fp::saturation_type;
+  using Sat = typename FpT::saturation_type;
   const Sat result = static_cast<Sat>(a) + static_cast<Sat>(b);
-  return static_cast<typename Fp::underlying_type>(
-      std::clamp(result, static_cast<Sat>(Fp::MIN_INTEGER), static_cast<Sat>(Fp::MAX_INTEGER)));
+  return static_cast<typename FpT::underlying_type>(
+      std::clamp(result, static_cast<Sat>(FpT::MIN_INTEGER), static_cast<Sat>(FpT::MAX_INTEGER)));
 }
 
-template <typename Fp>
-typename Fp::underlying_type reference_sub(const typename Fp::underlying_type a, const typename Fp::underlying_type b)
+template <typename FpT>
+typename FpT::underlying_type reference_sub(const typename FpT::underlying_type a,
+                                            const typename FpT::underlying_type b)
 {
-  using Sat = typename Fp::saturation_type;
+  using Sat = typename FpT::saturation_type;
   const Sat result = static_cast<Sat>(a) - static_cast<Sat>(b);
-  return static_cast<typename Fp::underlying_type>(
-      std::clamp(result, static_cast<Sat>(Fp::MIN_INTEGER), static_cast<Sat>(Fp::MAX_INTEGER)));
+  return static_cast<typename FpT::underlying_type>(
+      std::clamp(result, static_cast<Sat>(FpT::MIN_INTEGER), static_cast<Sat>(FpT::MAX_INTEGER)));
 }
 } // namespace
 
@@ -639,8 +645,9 @@ TEST(fixed_point, fixed_point32_saturating_add_sub_matches_promote_and_clamp)
   constexpr std::int64_t S_MIN = std::numeric_limits<std::int64_t>::min();
   constexpr std::int64_t S_MAX = std::numeric_limits<std::int64_t>::max();
   constexpr std::int64_t S_ONE = FixedPoint32::ONE;
-  const std::array<std::int64_t, 13> signed_raws = {S_MIN, S_MIN + 1, S_MIN / 2, -S_ONE, -1,        0,         1,
-                                                    S_ONE, S_MAX / 2, S_MAX - 1, S_MAX,  S_ONE * 3, -S_ONE * 3};
+  const std::array<std::int64_t, 13> signed_raws = {
+      S_MIN, S_MIN + 1, S_MIN / 2, -S_ONE, -1, 0, 1, S_ONE, S_MAX / 2, S_MAX - 1, S_MAX, S_ONE * 3, -S_ONE * 3,
+  };
   for (const auto a : signed_raws)
   {
     for (const auto b : signed_raws)
@@ -655,8 +662,9 @@ TEST(fixed_point, fixed_point32_saturating_add_sub_matches_promote_and_clamp)
   // Unsigned FixedPoint32U: includes the quirk that an underflowing subtraction saturates to max().
   constexpr std::uint64_t U_MAX = std::numeric_limits<std::uint64_t>::max();
   constexpr std::uint64_t U_ONE = FixedPoint32U::ONE;
-  const std::array<std::uint64_t, 8> unsigned_raws = {0U,         1U,         U_ONE, U_ONE * 3U,
-                                                      U_MAX / 2U, U_MAX - 1U, U_MAX, U_MAX - U_ONE};
+  const std::array<std::uint64_t, 8> unsigned_raws = {
+      0U, 1U, U_ONE, U_ONE * 3U, U_MAX / 2U, U_MAX - 1U, U_MAX, U_MAX - U_ONE,
+  };
   for (const auto a : unsigned_raws)
   {
     for (const auto b : unsigned_raws)
@@ -807,7 +815,7 @@ TEST(FixedPointConversion, widening_is_lossless)
   // The raw value is shifted left by the difference in fractional bits (16 -> 32 => << 16).
   const FixedPoint16 one_ulp{rtw::multiprecision::RAW_VALUE_CONSTRUCT, 1};
   const FixedPoint32 wide_one_ulp{one_ulp};
-  EXPECT_EQ(wide_one_ulp.raw_value(), static_cast<std::int64_t>(1) << 16);
+  EXPECT_EQ(wide_one_ulp.raw_value(), 1U << 16U);
 }
 
 TEST(FixedPoint32, arithmetic_rounds_half_away_from_zero)
@@ -815,16 +823,16 @@ TEST(FixedPoint32, arithmetic_rounds_half_away_from_zero)
   using rtw::multiprecision::FixedPoint32;
   using rtw::multiprecision::FixedPoint32U;
   using rtw::multiprecision::RAW_VALUE_CONSTRUCT;
-  constexpr FixedPoint32 positive_step{RAW_VALUE_CONSTRUCT, 1};
-  constexpr FixedPoint32 negative_step{RAW_VALUE_CONSTRUCT, -1};
-  constexpr FixedPoint32U unsigned_step{RAW_VALUE_CONSTRUCT, 1};
-  static_assert(positive_step * FixedPoint32{0.5} == positive_step);
-  static_assert(negative_step * FixedPoint32{0.5} == negative_step);
-  static_assert(negative_step * FixedPoint32{0.25} == FixedPoint32{0});
-  static_assert(negative_step * FixedPoint32{0.75} == negative_step);
-  static_assert(unsigned_step * FixedPoint32U{0.5} == unsigned_step);
-  static_assert(positive_step / FixedPoint32{2} == positive_step);
-  static_assert(negative_step / FixedPoint32{2} == negative_step);
+  constexpr FixedPoint32 POSITIVE_STEP{RAW_VALUE_CONSTRUCT, 1};
+  constexpr FixedPoint32 NEGATIVE_STEP{RAW_VALUE_CONSTRUCT, -1};
+  constexpr FixedPoint32U UNSIGNED_STEP{RAW_VALUE_CONSTRUCT, 1};
+  static_assert(POSITIVE_STEP * FixedPoint32{0.5} == POSITIVE_STEP);
+  static_assert(NEGATIVE_STEP * FixedPoint32{0.5} == NEGATIVE_STEP);
+  static_assert(NEGATIVE_STEP * FixedPoint32{0.25} == FixedPoint32{0});
+  static_assert(NEGATIVE_STEP * FixedPoint32{0.75} == NEGATIVE_STEP);
+  static_assert(UNSIGNED_STEP * FixedPoint32U{0.5} == UNSIGNED_STEP);
+  static_assert(POSITIVE_STEP / FixedPoint32{2} == POSITIVE_STEP);
+  static_assert(NEGATIVE_STEP / FixedPoint32{2} == NEGATIVE_STEP);
 }
 
 TEST(FixedPoint16, min_has_zero_remainder_with_negative_raw_unit)
@@ -850,7 +858,7 @@ TEST(FixedPointConversion, narrowing_rounds_half_away_from_zero)
   }
 
   // 1.5 of FixedPoint16's ULP, expressed in FixedPoint32, rounds away from zero to 2 ULP.
-  constexpr auto ULP16_IN_FP32 = static_cast<std::int64_t>(1) << 16; // 2^-16 expressed at 2^-32 scale.
+  constexpr std::int64_t ULP16_IN_FP32 = 1U << 16U; // 2^-16 expressed at 2^-32 scale.
   const FixedPoint32 one_and_half_ulp{rtw::multiprecision::RAW_VALUE_CONSTRUCT, ULP16_IN_FP32 + (ULP16_IN_FP32 / 2)};
   EXPECT_EQ(FixedPoint16{one_and_half_ulp}.raw_value(), 2);
 

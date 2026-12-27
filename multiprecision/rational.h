@@ -111,12 +111,23 @@ public:
 
     constexpr auto DIGITS = std::numeric_limits<T>::digits;
     const auto limit = std::ldexp(F{1}, DIGITS);
-    if ((numerator < -limit) || (numerator >= limit) || (exponent <= -DIGITS))
+    // Compute -exponent with unsigned arithmetic and check the resulting shift count.
+// A positive exponent wraps to a large count and fails the check below.
+    const auto shift = 0U - static_cast<std::uint32_t>(exponent);
+    if ((numerator < -limit) || (numerator >= limit) || (shift >= static_cast<std::uint32_t>(DIGITS)))
     {
       return stl::Unexpected{RationalError::OVERFLOW};
     }
 
-    const auto denominator = static_cast<T>(T{1} << -exponent);
+    T denominator{1};
+    if constexpr (IS_BIG_INT_V<T>)
+    {
+      denominator <<= shift;
+    }
+    else
+    {
+      denominator = math::details::shift_left_wrapping(denominator, shift);
+    }
     return from_fraction(floating_numerator(numerator, limit), denominator);
   }
 
