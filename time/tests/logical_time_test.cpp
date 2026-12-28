@@ -98,6 +98,51 @@ TEST(LogicalTimeTest, periodic_deadline_is_exact)
   EXPECT_EQ((PERIOD * 0).value(), Duration{});
 }
 
+TEST(LogicalTimeTest, reference_trace_orders_mixed_rate_deadlines)
+{
+  constexpr auto GAMEPLAY = Frequency::from_hertz(60).value().period();
+  constexpr auto PHYSICS = Frequency::from_hertz(240).value().period();
+  constexpr auto CONTROL = Frequency::from_hertz(100).value().period();
+  constexpr auto SENSOR = Frequency::from_hertz(30).value().period();
+  constexpr auto DEADLINE = [](const Period period, const std::int64_t index)
+  {
+    return (TimePoint{} + (period * index).value()).value();
+  };
+  constexpr auto AT_MS = [](const std::int64_t numerator, const std::int64_t denominator = 1)
+  {
+    return TimePoint{Duration::from_seconds(numerator, 1'000 * denominator).value()};
+  };
+
+  static_assert(DEADLINE(SENSOR, 0) == TimePoint{});
+  static_assert(DEADLINE(CONTROL, 0) == TimePoint{});
+  static_assert(DEADLINE(GAMEPLAY, 0) == TimePoint{});
+  static_assert(DEADLINE(PHYSICS, 0) == TimePoint{});
+
+  constexpr auto SENSOR_TIE = AT_MS(100, 3);
+  static_assert(DEADLINE(SENSOR, 1) == SENSOR_TIE);
+  static_assert(DEADLINE(GAMEPLAY, 2) == SENSOR_TIE);
+  static_assert(DEADLINE(PHYSICS, 8) == SENSOR_TIE);
+  static_assert(DEADLINE(CONTROL, 3) < SENSOR_TIE);
+  static_assert(SENSOR_TIE < DEADLINE(CONTROL, 4));
+
+  constexpr auto CUTOFF_TIME = AT_MS(50);
+  static_assert(DEADLINE(CONTROL, 5) == CUTOFF_TIME);
+  static_assert(DEADLINE(GAMEPLAY, 3) == CUTOFF_TIME);
+  static_assert(DEADLINE(PHYSICS, 12) == CUTOFF_TIME);
+
+  constexpr auto PREVIOUS_STEP = DEADLINE(PHYSICS, 11);
+  constexpr auto NEXT_STEP = DEADLINE(PHYSICS, 13);
+  static_assert(PREVIOUS_STEP == AT_MS(275, 6));
+  static_assert(NEXT_STEP == AT_MS(325, 6));
+  EXPECT_LT(SENSOR_TIE, PREVIOUS_STEP);
+  EXPECT_LT(PREVIOUS_STEP, AT_MS(47));
+  EXPECT_LT(AT_MS(47), AT_MS(49));
+  EXPECT_LT(AT_MS(49), CUTOFF_TIME);
+  EXPECT_LT(CUTOFF_TIME, AT_MS(501, 10));
+  EXPECT_LT(AT_MS(501, 10), NEXT_STEP);
+  EXPECT_LT(NEXT_STEP, DEADLINE(SENSOR, 2));
+}
+
 TEST(LogicalTimeTest, fractional_frequency_converts_to_exact_period)
 {
   constexpr auto FREQUENCY = Frequency::from_hertz(60'000, 1'001).value();

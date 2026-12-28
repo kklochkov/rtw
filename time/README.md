@@ -120,6 +120,34 @@ determine the step to `t + step`. The execution design must define an input
 cutoff for each boundary; time types alone do not decide whether a command is
 visible to a step.
 
+### Mixed-rate reference trace
+
+Start gameplay (60 Hz), physics (240 Hz), control (100 Hz), and sensors
+(30 Hz) at index zero and origin zero. The table shows selected instants
+through 55 ms. For this fixture, simultaneous work runs in sensor, control,
+gameplay, physics order, skipping streams that are not due.
+
+| Exact logical time | Expected execution |
+|---|---|
+| `0 ms` | Sensor, control, gameplay, then physics starts. |
+| `100/3 ms` | Sensor, gameplay, then physics. Their deadlines compare equal. |
+| `275/6 ms` | Physics starts the interval ending at `50 ms`. |
+| `47 ms` | A one-shot event runs without splitting the physics interval. |
+| `50 ms` | Control publishes, gameplay runs, then physics closes its inputs and starts the next step. That step sees the control output. |
+| `325/6 ms` | Physics starts again and can see commands deferred past the `50 ms` cutoff. |
+
+| Command | Admission | First eligible physics step |
+|---|---|---|
+| A | `49 ms` | `50 ms` |
+| B | `50 ms`, before physics closes its inputs | `50 ms` |
+| C | `50 ms`, after physics closes its inputs | `325/6 ms` |
+| D | `50.1 ms` | `325/6 ms` |
+
+B and C have the same timestamp but different visibility. An executor must
+preserve which side of the cutoff each was admitted on. The time-library test
+checks the exact timestamps and ties; the execution order and command
+visibility are expected results for an executor test.
+
 ## Scope
 
 This library defines logical-time values and arithmetic. It does not own
