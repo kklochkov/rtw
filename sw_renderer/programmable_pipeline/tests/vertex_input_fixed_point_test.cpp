@@ -5,6 +5,7 @@
 
 #include "multiprecision/fixed_point.h"
 #include "stl/span.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -41,25 +42,27 @@ struct FixedVertex
 
 TEST(VertexInputFixedPoint, typed_stream_views_fixed_point_vertices)
 {
-  const std::array<FixedVertex, 2U> vertices{FixedVertex{{scalar(1.5F), scalar(2.5F)}},
-                                             FixedVertex{{scalar(3.5F), scalar(4.5F)}}};
+  const std::array<FixedVertex, 2U> vertices{
+      FixedVertex{{scalar(1.5F), scalar(2.5F)}},
+      FixedVertex{{scalar(3.5F), scalar(4.5F)}},
+  };
   const sw::TypedVertexStream<FixedVertex> stream{stl::make_span(vertices)};
 
   EXPECT_EQ(stream.size(), 2U);
-  EXPECT_NEAR(static_cast<double>(stream[1].position.x()), 3.5, TOLERANCE);
-  EXPECT_NEAR(static_cast<double>(stream[1].position.y()), 4.5, TOLERANCE);
+  EXPECT_NEAR(static_cast<double>(rtw::stl::at_unsafe(stream, 1).position.x()), 3.5, TOLERANCE);
+  EXPECT_NEAR(static_cast<double>(rtw::stl::at_unsafe(stream, 1).position.y()), 4.5, TOLERANCE);
 }
 
 TEST(VertexInputFixedPoint, raw_stream_decodes_into_fixed_point_vec4)
 {
   std::vector<std::byte> bytes(8U);
   const std::array<float, 2U> position{1.5F, 2.5F};
-  std::memcpy(&bytes[0U], position.data(), sizeof(position));
+  std::memcpy(bytes.data(), position.data(), sizeof(position));
 
   const std::vector<sw::VertexAttribute> attributes{sw::VertexAttribute{0U, 0U, sw::ComponentType::FLOAT32, 2U}};
   const sw::RawVertexStream stream{sw::VertexLayout{attributes, 8U}, stl::make_span(bytes)};
 
-  const auto decoded = stream[0U].attribute(0U);
+  const auto decoded = stream.at(0U).attribute(0U);
   EXPECT_NEAR(static_cast<double>(decoded.x()), 1.5, TOLERANCE);
   EXPECT_NEAR(static_cast<double>(decoded.y()), 2.5, TOLERANCE);
   EXPECT_NEAR(static_cast<double>(decoded.z()), 0.0, TOLERANCE);
@@ -70,7 +73,7 @@ TEST(VertexInputFixedPoint, index_buffer_widens_to_u32)
 {
   const sw::IndexBuffer indices{std::vector<std::uint32_t>{0U, 1U, 2U}};
   EXPECT_EQ(indices.size(), 3U);
-  EXPECT_EQ(indices[1U], 1U);
+  EXPECT_EQ(indices.at(1U), 1U);
 }
 
 } // namespace

@@ -5,6 +5,8 @@
 
 #include "multiprecision/fixed_point.h"
 
+#include "stl/utility.h"
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -29,9 +31,9 @@ TEST(PipelineRasterisationFixedPoint, large_triangle_preserves_constant_varying)
   RegisterFile<single_precision, 1U> varyings0;
   RegisterFile<single_precision, 1U> varyings1;
   RegisterFile<single_precision, 1U> varyings2;
-  varyings0[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
-  varyings1[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
-  varyings2[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings0, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings1, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings2, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
 
   std::size_t pixel_count = 0;
   double max_constant_error = 0.0;
@@ -43,12 +45,15 @@ TEST(PipelineRasterisationFixedPoint, large_triangle_preserves_constant_varying)
       {
         ++pixel_count;
         inv_w_positive = inv_w_positive && (inv_w > single_precision{0});
-        const auto& v = varyings[0U];
+        const auto& v = rtw::stl::at_unsafe(varyings, 0U);
         const auto expected = static_cast<double>(CONSTANT);
-        max_constant_error =
-            std::max({max_constant_error, std::abs(static_cast<double>(v.x()) - expected),
-                      std::abs(static_cast<double>(v.y()) - expected), std::abs(static_cast<double>(v.z()) - expected),
-                      std::abs(static_cast<double>(v.w()) - expected)});
+        max_constant_error = std::max({
+            max_constant_error,
+            std::abs(static_cast<double>(v.x()) - expected),
+            std::abs(static_cast<double>(v.y()) - expected),
+            std::abs(static_cast<double>(v.z()) - expected),
+            std::abs(static_cast<double>(v.w()) - expected),
+        });
       });
 
   EXPECT_GT(pixel_count, 30'000U);
@@ -65,8 +70,8 @@ TEST(PipelineRasterisationFixedPoint, draw_line_varyings_preserves_constant_vary
   constexpr single_precision CONSTANT{0.25F};
   RegisterFile<single_precision, 1U> varyings0;
   RegisterFile<single_precision, 1U> varyings1;
-  varyings0[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
-  varyings1[0U] = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings0, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
+  rtw::stl::at_unsafe(varyings1, 0U) = Vector4F{CONSTANT, CONSTANT, CONSTANT, CONSTANT};
 
   std::size_t pixel_count = 0;
   double max_constant_error = 0.0;
@@ -78,10 +83,13 @@ TEST(PipelineRasterisationFixedPoint, draw_line_varyings_preserves_constant_vary
       {
         ++pixel_count;
         inv_w_positive = inv_w_positive && (inv_w > single_precision{0});
-        const auto& v = varyings[0U];
+        const auto& v = rtw::stl::at_unsafe(varyings, 0U);
         const auto expected = static_cast<double>(CONSTANT);
-        max_constant_error = std::max({max_constant_error, std::abs(static_cast<double>(v.x()) - expected),
-                                       std::abs(static_cast<double>(v.w()) - expected)});
+        max_constant_error = std::max({
+            max_constant_error,
+            std::abs(static_cast<double>(v.x()) - expected),
+            std::abs(static_cast<double>(v.w()) - expected),
+        });
       });
 
   EXPECT_GT(pixel_count, 100U);
@@ -93,7 +101,7 @@ TEST(PipelineRasterisationFixedPoint, draw_point_varyings_forwards_vertex_varyin
 {
   const Vector4F p{15.0F, 25.0F, 0.5F, 0.5F};
   RegisterFile<single_precision, 2U> varyings;
-  varyings[1U] = Vector4F{0.25F, 0.5F, 0.75F, 1.0F};
+  rtw::stl::at_unsafe(varyings, 1U) = Vector4F{0.25F, 0.5F, 0.75F, 1.0F};
 
   std::size_t count = 0;
   Point2I seen_pixel{};
@@ -109,7 +117,7 @@ TEST(PipelineRasterisationFixedPoint, draw_point_varyings_forwards_vertex_varyin
                         seen_pixel = pixel;
                         seen_window_z = window_z;
                         seen_inv_w = inv_w;
-                        seen_varying = v[1U];
+                        seen_varying = rtw::stl::at_unsafe(v, 1U);
                       });
 
   ASSERT_EQ(count, 1U);

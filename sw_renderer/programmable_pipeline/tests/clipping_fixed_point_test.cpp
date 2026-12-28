@@ -6,6 +6,8 @@
 
 #include "multiprecision/fixed_point.h"
 
+#include "stl/utility.h"
+
 #include <gtest/gtest.h>
 
 // Fixed-point coverage for the clip-space clipper. Built via cc_test_with_fixed_point (see
@@ -29,8 +31,8 @@ sw::ClipVertex<sw::single_precision> make_clip_vertex(const float x, const float
   sw::ClipVertex<sw::single_precision> vertex;
   vertex.position =
       sw::Vector4F{sw::single_precision{x}, sw::single_precision{y}, sw::single_precision{z}, sw::single_precision{w}};
-  vertex.varyings[0U] = sw::Vector4F{sw::single_precision{varying}, sw::single_precision{0}, sw::single_precision{0},
-                                     sw::single_precision{0}};
+  rtw::stl::at_unsafe(vertex.varyings, 0U) = sw::Vector4F{sw::single_precision{varying}, sw::single_precision{0},
+                                                          sw::single_precision{0}, sw::single_precision{0}};
   return vertex;
 }
 
@@ -66,8 +68,9 @@ TEST(ClippingFixedPoint, clip_space_straddling_interpolates_varyings)
   const auto result = sw::clip(v0, v1, v2);
 
   ASSERT_EQ(result.size(), 4U);
-  EXPECT_NEAR(static_cast<double>(result[1U].position[0U]), 1.0, TOLERANCE);
-  EXPECT_NEAR(static_cast<double>(result[1U].varyings[0U][0U]), 15.0, TOLERANCE);
+  const auto& clipped_vertex = rtw::stl::at_unsafe(result, 1U);
+  EXPECT_NEAR(static_cast<double>(clipped_vertex.position[0U]), 1.0, TOLERANCE);
+  EXPECT_NEAR(static_cast<double>(rtw::stl::at_unsafe(clipped_vertex.varyings, 0U)[0U]), 15.0, TOLERANCE);
 }
 
 } // namespace

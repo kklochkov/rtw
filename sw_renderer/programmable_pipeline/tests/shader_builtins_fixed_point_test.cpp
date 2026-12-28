@@ -111,16 +111,16 @@ TEST(ShaderSupportFixedPoint, sampler_linear_preserves_fixed_point_rounding)
   const auto c01 = static_cast<sw::Vector4F>(texture.texel(0U, 1U));
   const auto c11 = static_cast<sw::Vector4F>(texture.texel(1U, 1U));
 
-  constexpr sw::single_precision first{0.25F};
-  constexpr sw::single_precision middle{0.5F};
-  constexpr sw::single_precision last{0.75F};
-  constexpr sw::single_precision step{rtw::multiprecision::RAW_VALUE_CONSTRUCT, 1};
-  for (const auto u : {first, first + step, middle - step, middle, middle + step, last - step, last})
+  constexpr sw::single_precision FIRST{0.25F};
+  constexpr sw::single_precision MIDDLE{0.5F};
+  constexpr sw::single_precision LAST{0.75F};
+  constexpr sw::single_precision STEP{rtw::multiprecision::RAW_VALUE_CONSTRUCT, 1};
+  for (const auto u : {FIRST, FIRST + STEP, MIDDLE - STEP, MIDDLE, MIDDLE + STEP, LAST - STEP, LAST})
   {
-    for (const auto v : {first, first + step, middle, last - step, last})
+    for (const auto v : {FIRST, FIRST + STEP, MIDDLE, LAST - STEP, LAST})
     {
-      const auto sx = u * sw::single_precision{2} - middle;
-      const auto sy = v * sw::single_precision{2} - middle;
+      const auto sx = u * sw::single_precision{2} - MIDDLE;
+      const auto sy = v * sw::single_precision{2} - MIDDLE;
       const auto top = rtw::math::lerp(c00, c10, sx);
       const auto bottom = rtw::math::lerp(c01, c11, sx);
       EXPECT_EQ(sampler.sample(u, v), rtw::math::lerp(top, bottom, sy));

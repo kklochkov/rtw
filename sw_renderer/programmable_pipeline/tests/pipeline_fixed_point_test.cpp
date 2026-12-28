@@ -12,6 +12,7 @@
 
 #include "multiprecision/fixed_point.h"
 #include "stl/span.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -104,14 +105,14 @@ public:
   {
     VertexShaderOutput out;
     out.position = input.attribute(POSITION_LOCATION);
-    out.varyings[0U] = Vector4F{static_cast<single_precision>(context.instance_id), single_precision{0},
-                                single_precision{0}, single_precision{0}};
+    rtw::stl::at_unsafe(out.varyings, 0U) = Vector4F{static_cast<single_precision>(context.instance_id),
+                                                     single_precision{0}, single_precision{0}, single_precision{0}};
     return out;
   }
 
   FragmentShaderOutput fragment(const DynamicVaryings& varyings, const FragmentContext& /*context*/) const override
   {
-    const auto instance_id = static_cast<std::uint32_t>(varyings[0U].x());
+    const auto instance_id = static_cast<std::uint32_t>(rtw::stl::at_unsafe(varyings, 0U).x());
     FragmentShaderOutput out;
     switch (instance_id)
     {
@@ -250,16 +251,20 @@ TEST(PipelineFixedPoint, builtin_textured_fills_match_full_varying_interpolation
     std::array<float, 3> normal;
     std::array<float, 4> color;
   };
-  const std::array<TexturedVertex, 3> vertices{{
-      {{-0.5F, -0.5F, 0.0F, 0.5F}, {0.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.8F, 0.2F, 0.5F, 1.0F}},
-      {{6.0F, -2.0F, 0.25F, 2.0F}, {2.0F, 0.0F}, {0.0F, 0.8F, 0.6F}, {0.3F, 1.0F, 0.5F, 0.7F}},
-      {{-4.0F, 12.0F, 1.0F, 4.0F}, {0.0F, 2.0F}, {0.8F, 0.0F, 0.6F}, {0.2F, 0.5F, 1.0F, 0.5F}},
-  }};
+  const std::array<TexturedVertex, 3> vertices{
+      {
+          {{-0.5F, -0.5F, 0.0F, 0.5F}, {0.0F, 0.0F}, {0.0F, 0.0F, 1.0F}, {0.8F, 0.2F, 0.5F, 1.0F}},
+          {{6.0F, -2.0F, 0.25F, 2.0F}, {2.0F, 0.0F}, {0.0F, 0.8F, 0.6F}, {0.3F, 1.0F, 0.5F, 0.7F}},
+          {{-4.0F, 12.0F, 1.0F, 4.0F}, {0.0F, 2.0F}, {0.8F, 0.0F, 0.6F}, {0.2F, 0.5F, 1.0F, 0.5F}},
+      },
+  };
   const VertexLayout layout{
-      {VertexAttribute{attribute_location::POSITION, offsetof(TexturedVertex, position), ComponentType::FLOAT32, 4U},
-       VertexAttribute{attribute_location::UV, offsetof(TexturedVertex, uv), ComponentType::FLOAT32, 2U},
-       VertexAttribute{attribute_location::NORMAL, offsetof(TexturedVertex, normal), ComponentType::FLOAT32, 3U},
-       VertexAttribute{attribute_location::COLOR, offsetof(TexturedVertex, color), ComponentType::FLOAT32, 4U}},
+      {
+          VertexAttribute{attribute_location::POSITION, offsetof(TexturedVertex, position), ComponentType::FLOAT32, 4U},
+          VertexAttribute{attribute_location::UV, offsetof(TexturedVertex, uv), ComponentType::FLOAT32, 2U},
+          VertexAttribute{attribute_location::NORMAL, offsetof(TexturedVertex, normal), ComponentType::FLOAT32, 3U},
+          VertexAttribute{attribute_location::COLOR, offsetof(TexturedVertex, color), ComponentType::FLOAT32, 4U},
+      },
       sizeof(TexturedVertex)};
   const RawVertexStream stream{layout, stl::as_bytes(stl::make_span(vertices))};
   std::array<std::uint32_t, 4> texels{0xFF'00'00'FFU, 0x00'FF'00'FFU, 0x00'00'FF'FFU, 0xFF'FF'FF'FFU};
@@ -307,18 +312,18 @@ TEST(PipelineFixedPoint, textured_base_reference_preserves_derived_shader_varyin
   class UsesVaryingW : public TexturedShader
   {
   public:
-    VertexShaderOutput vertex(const AttributeView& input, const VertexContext&) const override
+    VertexShaderOutput vertex(const AttributeView& input, const VertexContext& /*context*/) const override
     {
       VertexShaderOutput out;
       out.position = input.attribute(POSITION_LOCATION);
-      out.varyings[UV_VARYING] = Vector4F{0, 0, 0, 1};
+      rtw::stl::at_unsafe(out.varyings, UV_VARYING) = Vector4F{0, 0, 0, 1};
       return out;
     }
 
-    FragmentShaderOutput fragment(const DynamicVaryings& varyings, const FragmentContext&) const override
+    FragmentShaderOutput fragment(const DynamicVaryings& varyings, const FragmentContext& /*context*/) const override
     {
       FragmentShaderOutput out;
-      out.color = varyings[UV_VARYING].w() > single_precision{0.5F} ? RED : BLUE;
+      out.color = rtw::stl::at_unsafe(varyings, UV_VARYING).w() > single_precision{0.5F} ? RED : BLUE;
       return out;
     }
   };
