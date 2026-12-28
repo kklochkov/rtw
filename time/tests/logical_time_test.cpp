@@ -12,70 +12,70 @@ namespace rtw::time
 
 TEST(LogicalTimeTest, periodic_deadline_is_exact)
 {
-  constexpr auto frequency = Frequency::from_hertz(240).value();
-  constexpr auto period = frequency.period();
-  constexpr auto offset = (period * 240).value();
-  constexpr auto deadline = (TimePoint{} + offset).value();
+  constexpr auto FREQUENCY = Frequency::from_hertz(240).value();
+  constexpr auto PERIOD = FREQUENCY.period();
+  constexpr auto OFFSET = (PERIOD * 240).value();
+  constexpr auto DEADLINE = (TimePoint{} + OFFSET).value();
 
-  EXPECT_EQ(period.duration(), Duration::from_seconds(1, 240).value());
-  EXPECT_EQ(deadline, TimePoint{Duration::from_seconds(1).value()});
-  EXPECT_EQ((period * 0).value(), Duration{});
+  EXPECT_EQ(PERIOD.duration(), Duration::from_seconds(1, 240).value());
+  EXPECT_EQ(DEADLINE, TimePoint{Duration::from_seconds(1).value()});
+  EXPECT_EQ((PERIOD * 0).value(), Duration{});
 }
 
 TEST(LogicalTimeTest, fractional_frequency_converts_to_exact_period)
 {
-  constexpr auto frequency = Frequency::from_hertz(60'000, 1'001).value();
-  constexpr auto duration = Duration::from_seconds(1'001, 60'000).value();
+  constexpr auto FREQUENCY = Frequency::from_hertz(60'000, 1'001).value();
+  constexpr auto DURATION = Duration::from_seconds(1'001, 60'000).value();
 
-  EXPECT_EQ(frequency.period().duration(), duration);
-  EXPECT_EQ(Period::from_duration(duration).value().duration(), duration);
+  EXPECT_EQ(FREQUENCY.period().duration(), DURATION);
+  EXPECT_EQ(Period::from_duration(DURATION).value().duration(), DURATION);
 }
 
 TEST(LogicalTimeTest, subnanosecond_deadlines_remain_distinct)
 {
-  constexpr TimePoint earlier{Duration::from_seconds(101, 10'000'000'000).value()};
-  constexpr TimePoint later{Duration::from_seconds(108, 10'000'000'000).value()};
+  constexpr TimePoint EARLIER{Duration::from_seconds(101, 10'000'000'000).value()};
+  constexpr TimePoint LATER{Duration::from_seconds(108, 10'000'000'000).value()};
 
-  EXPECT_LT(earlier, later);
-  EXPECT_NE(earlier, later);
-  EXPECT_EQ(earlier, TimePoint{Duration::from_seconds(202, 20'000'000'000).value()});
-  EXPECT_EQ((earlier - later).value(), Duration::from_seconds(-7, 10'000'000'000).value());
+  EXPECT_LT(EARLIER, LATER);
+  EXPECT_NE(EARLIER, LATER);
+  EXPECT_EQ(EARLIER, TimePoint{Duration::from_seconds(202, 20'000'000'000).value()});
+  EXPECT_EQ((EARLIER - LATER).value(), Duration::from_seconds(-7, 10'000'000'000).value());
 }
 
 TEST(LogicalTimeTest, arithmetic_rejects_out_of_range_results)
 {
   constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
-  constexpr auto duration = Duration::from_seconds(MAX).value();
-  constexpr auto one = Duration::from_seconds(1).value();
-  constexpr TimePoint latest{duration};
-  constexpr TimePoint earlier{Duration::from_seconds(-1).value()};
-  constexpr auto period = Period::from_duration(duration).value();
+  constexpr auto DURATION = Duration::from_seconds(MAX).value();
+  constexpr auto ONE = Duration::from_seconds(1).value();
+  constexpr TimePoint LATEST{DURATION};
+  constexpr TimePoint EARLIER{Duration::from_seconds(-1).value()};
+  constexpr auto PERIOD = Period::from_duration(DURATION).value();
 
-  static_assert((latest + one).error() == TimeError::OVERFLOW);
-  static_assert((latest - earlier).error() == TimeError::OVERFLOW);
-  static_assert((period * 2).error() == TimeError::OVERFLOW);
+  static_assert((LATEST + ONE).error() == TimeError::OVERFLOW);
+  static_assert((LATEST - EARLIER).error() == TimeError::OVERFLOW);
+  static_assert((PERIOD * 2).error() == TimeError::OVERFLOW);
 }
 
 TEST(LogicalTimeTest, deadline_chain_propagates_the_first_failure)
 {
   constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
-  constexpr auto duration = Duration::from_seconds(MAX).value();
-  constexpr auto period = Period::from_duration(duration).value();
-  constexpr TimePoint origin{Duration::from_seconds(1).value()};
+  constexpr auto DURATION = Duration::from_seconds(MAX).value();
+  constexpr auto PERIOD = Period::from_duration(DURATION).value();
+  constexpr TimePoint ORIGIN{Duration::from_seconds(1).value()};
 
   bool added_offset = false;
-  const auto add_offset = [origin, &added_offset](Duration offset) noexcept
+  const auto add_offset = [ORIGIN, &added_offset](Duration offset) noexcept
   {
     added_offset = true;
-    return origin + offset;
+    return ORIGIN + offset;
   };
-  EXPECT_EQ((period * 2).and_then(add_offset), stl::Unexpected{TimeError::OVERFLOW});
+  EXPECT_EQ((PERIOD * 2).and_then(add_offset), stl::Unexpected{TimeError::OVERFLOW});
   EXPECT_FALSE(added_offset);
 
-  EXPECT_EQ((period * 1).and_then(add_offset), stl::Unexpected{TimeError::OVERFLOW});
+  EXPECT_EQ((PERIOD * 1).and_then(add_offset), stl::Unexpected{TimeError::OVERFLOW});
   EXPECT_TRUE(added_offset);
 
-  EXPECT_EQ((period * 0).and_then(add_offset), origin);
+  EXPECT_EQ((PERIOD * 0).and_then(add_offset), ORIGIN);
 }
 
 TEST(LogicalTimeTest, invalid_inputs_cannot_produce_time_values)
