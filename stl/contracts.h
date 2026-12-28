@@ -64,10 +64,23 @@ struct ContractViolationHandler
 };
 
 template <>
+struct ContractViolationHandler<EvaluationSemantic::ENFORCE>
+{
+  [[noreturn]] static void handle_violation(const DetectionMode detection_mode, const char* comment,
+                                            const AssertionKind assertion_kind,
+                                            const SourceLocation source_location) noexcept
+  {
+    handle_contract_violation(EvaluationSemantic::ENFORCE, detection_mode, comment, assertion_kind, source_location);
+    std::terminate();
+  }
+};
+
+template <>
 struct ContractViolationHandler<EvaluationSemantic::QUICK_ENFORCE>
 {
-  static void handle_violation(const DetectionMode detection_mode, const char* comment,
-                               const AssertionKind assertion_kind, const SourceLocation source_location) noexcept
+  [[noreturn]] static void handle_violation(const DetectionMode detection_mode, const char* comment,
+                                            const AssertionKind assertion_kind,
+                                            const SourceLocation source_location) noexcept
   {
     std::ignore = detection_mode;
     std::ignore = comment;
@@ -118,6 +131,7 @@ private:
 constexpr EvaluationSemantic current_semantic() noexcept
 {
 #ifdef RTW_CONTRACTS_IGNORE
+// NOLINTNEXTLINE(clang-diagnostic-#pragma-messages): Report the explicitly selected ignore mode.
 #pragma message("Contracts are ignored. Violations will not be detected or reported.")
   return EvaluationSemantic::IGNORE;
 #elif defined(RTW_CONTRACTS_OBSERVE)
@@ -128,9 +142,6 @@ constexpr EvaluationSemantic current_semantic() noexcept
   return EvaluationSemantic::ENFORCE;
 #endif
 }
-
-void handle_contract_violation(const ContractViolation& violation) noexcept;
-void invoke_default_contract_violation_handler(const ContractViolation& violation) noexcept;
 
 namespace details
 {
@@ -164,6 +175,7 @@ void check_predicate_runtime(const PredicateT& predicate, const char* comment, c
 } // namespace details
 
 template <typename PredicateT>
+// NOLINTNEXTLINE(bugprone-exception-escape): Runtime predicate exceptions are handled by check_predicate_runtime.
 constexpr void check_predicate(const PredicateT& predicate, const char* comment, const AssertionKind assertion_kind,
                                const SourceLocation source_location) noexcept
 {

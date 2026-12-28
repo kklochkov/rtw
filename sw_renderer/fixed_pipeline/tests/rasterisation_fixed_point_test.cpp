@@ -86,7 +86,7 @@ TEST(RasterisationFixedPoint, shared_edge_back_facing_single_cover)
 
   const auto accumulate =
       [&coverage](const VertexF&, const VertexF&, const VertexF&, const Point2I& p, const BarycentricF&)
-  { ++coverage[static_cast<std::size_t>((p.y() * GRID) + p.x())]; };
+  { ++coverage.at(static_cast<std::size_t>((static_cast<std::int64_t>(p.y()) * GRID) + p.x())); };
 
   fill_triangle_bbox(tl, br, tr, accumulate);
   fill_triangle_bbox(tl, bl, br, accumulate);

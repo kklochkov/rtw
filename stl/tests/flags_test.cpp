@@ -1,5 +1,6 @@
 #include "stl/flags.h"
 #include "stl/format.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -12,7 +13,7 @@ enum class TestEnum : std::uint8_t
   E = 1U << 4U,
   F = 1U << 5U,
   G = 1U << 6U,
-  H = 1U << 7U
+  H = 1U << 7U,
 };
 
 using TestFlags = rtw::stl::Flags<TestEnum>;
@@ -188,8 +189,9 @@ TEST(Flags, operator_stream)
     EXPECT_EQ("Flags(00000000)", oss.str());
   }
   {
-    const TestFlags flags{TestEnum::A | TestEnum::B | TestEnum::C | TestEnum::D | TestEnum::E | TestEnum::F
-                          | TestEnum::G | TestEnum::H};
+    const TestFlags flags{
+        TestEnum::A | TestEnum::B | TestEnum::C | TestEnum::D | TestEnum::E | TestEnum::F | TestEnum::G | TestEnum::H,
+    };
     std::ostringstream oss;
     oss << flags;
     EXPECT_EQ("Flags(11111111)", oss.str());
@@ -214,7 +216,7 @@ TEST(Flags, operator_stream)
       std::ostringstream oss;
       oss << flags;
       std::string bits_str{"00000000"};
-      bits_str[bits_count - 1U - i] = '1';
+      rtw::stl::at_unsafe(bits_str, bits_count - 1U - i) = '1';
       const std::string expected = "Flags(" + bits_str + ")";
       EXPECT_EQ(expected, oss.str());
     }

@@ -154,7 +154,7 @@ public:
   explicit TypedVertexStream(const stl::Span<const VertexT> vertices) : vertices_{vertices} {}
 
   std::size_t size() const noexcept { return vertices_.size(); }
-  const VertexT& operator[](const std::size_t index) const { return vertices_[index]; }
+  const VertexT& operator[](const std::size_t index) const { return stl::at_unsafe(vertices_, index); }
 
 private:
   stl::Span<const VertexT> vertices_;

@@ -1,4 +1,5 @@
 #include "stl/heap_array.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -47,14 +48,14 @@ TEST(HeapArrayTest, basic)
 
   for (std::size_t i = 0U; i < heap_array.size(); ++i)
   {
-    heap_array[i] =
+    rtw::stl::at_unsafe(heap_array, i) =
         Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
   }
 
   for (std::size_t i = 0U; i < heap_array.size(); ++i)
   {
-    EXPECT_EQ(heap_array[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                     static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(heap_array, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                          static_cast<std::uint8_t>(i + 1U)}));
   }
 }
 
@@ -65,15 +66,15 @@ TEST(HeapArrayTest, iterators)
 
   for (std::size_t i = 0U; i < heap_array.size(); ++i)
   {
-    heap_array[i] =
+    rtw::stl::at_unsafe(heap_array, i) =
         Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
   }
 
   std::size_t index = 0U;
   for (const auto& value : heap_array)
   {
-    EXPECT_EQ(&value, &heap_array[index]);
-    EXPECT_EQ(value, heap_array[index]);
+    EXPECT_EQ(&value, &rtw::stl::at_unsafe(heap_array, index));
+    EXPECT_EQ(value, rtw::stl::at_unsafe(heap_array, index));
     ++index;
   }
 

@@ -1,4 +1,5 @@
 #include "math/interpolation.h"
+#include "math/tests/typed_test_types.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -19,9 +20,7 @@ TEST(Interpolation, floats)
 template <typename T>
 class SignedFixedPointInterpolationTest : public ::testing::Test
 {};
-using SignedFixedPointTypes = ::testing::Types<rtw::multiprecision::FixedPoint8, rtw::multiprecision::FixedPoint16,
-                                               rtw::multiprecision::FixedPoint32>;
-TYPED_TEST_SUITE(SignedFixedPointInterpolationTest, SignedFixedPointTypes, );
+TYPED_TEST_SUITE(SignedFixedPointInterpolationTest, rtw::math::tests::SignedFixedPointTypes, );
 
 TYPED_TEST(SignedFixedPointInterpolationTest, lerp)
 {
@@ -50,9 +49,7 @@ template <typename T>
 class UnsignedFixedPointInterpolationTest : public ::testing::Test
 {};
 
-using UnsignedFixedPointTypes = ::testing::Types<rtw::multiprecision::FixedPoint8U, rtw::multiprecision::FixedPoint16U,
-                                                 rtw::multiprecision::FixedPoint32U>;
-TYPED_TEST_SUITE(UnsignedFixedPointInterpolationTest, UnsignedFixedPointTypes, );
+TYPED_TEST_SUITE(UnsignedFixedPointInterpolationTest, rtw::math::tests::UnsignedFixedPointTypes, );
 TYPED_TEST(UnsignedFixedPointInterpolationTest, lerp)
 {
   using namespace rtw::math;

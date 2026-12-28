@@ -1,6 +1,7 @@
 #include "math/barycentric.h"
 #include "math/barycentric_operations.h"
 #include "math/vector_operations.h"
+#include "stl/utility.h"
 #include "sw_renderer/fixed_pipeline/rasterisation_routines.h"
 #include "sw_renderer/programmable_pipeline/pipeline_rasterisation.h"
 #include "sw_renderer/programmable_pipeline/register_file.h"
@@ -23,6 +24,7 @@ void bm_draw_line_dda(benchmark::State& state)
 
   for (auto _ : state)
   {
+    std::ignore = _;
     rtw::sw_renderer::draw_line_dda(p0, p1,
                                     [](const rtw::sw_renderer::Point2I& p)
                                     {
@@ -39,6 +41,7 @@ void bm_draw_line_bresenham(benchmark::State& state)
 
   for (auto _ : state)
   {
+    std::ignore = _;
     rtw::sw_renderer::draw_line_bresenham(p0, p1,
                                           [](const rtw::sw_renderer::Point2I& p)
                                           {
@@ -60,6 +63,7 @@ void bm_fill_triangle_scanline(benchmark::State& state)
 
   for (auto _ : state)
   {
+    std::ignore = _;
     rtw::sw_renderer::fill_triangle_scanline(
         v0, v1, v2,
         [](const rtw::sw_renderer::VertexF& v0, const rtw::sw_renderer::VertexF& v1,
@@ -92,6 +96,7 @@ void bm_fill_triangle_bbox(benchmark::State& state)
 
   for (auto _ : state)
   {
+    std::ignore = _;
     rtw::sw_renderer::fill_triangle_bbox(v0, v1, v2,
                                          [](const rtw::sw_renderer::VertexF& v0, const rtw::sw_renderer::VertexF& v1,
                                             const rtw::sw_renderer::VertexF& v2, const rtw::sw_renderer::Point2I& p,
@@ -118,22 +123,23 @@ void bm_draw_line_varyings_dda(benchmark::State& state)
 
   Varyings v0;
   Varyings v1;
-  v0[0U] = rtw::sw_renderer::Vector4F{1.0F, 0.0F, 0.0F, 1.0F};
-  v1[0U] = rtw::sw_renderer::Vector4F{0.0F, 1.0F, 0.0F, 1.0F};
-  v0[1U] = rtw::sw_renderer::Vector4F{0.0F, 0.0F, 0.0F, 0.0F};
-  v1[1U] = rtw::sw_renderer::Vector4F{1.0F, 1.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(v0, 0U) = rtw::sw_renderer::Vector4F{1.0F, 0.0F, 0.0F, 1.0F};
+  rtw::stl::at_unsafe(v1, 0U) = rtw::sw_renderer::Vector4F{0.0F, 1.0F, 0.0F, 1.0F};
+  rtw::stl::at_unsafe(v0, 1U) = rtw::sw_renderer::Vector4F{0.0F, 0.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(v1, 1U) = rtw::sw_renderer::Vector4F{1.0F, 1.0F, 0.0F, 0.0F};
 
   const rtw::math::BoundingBoxI bounds{0, 0, 1'023, 1'023};
 
   for (auto _ : state)
   {
+    std::ignore = _;
     rtw::sw_renderer::draw_line_varyings(
         p0, p1, v0, v1, bounds,
         [](const rtw::sw_renderer::Point2I& p, const Varyings& varyings, rtw::sw_renderer::single_precision window_z,
            rtw::sw_renderer::single_precision inv_w)
         {
           auto pp = p;
-          auto vv = varyings[0U];
+          auto vv = rtw::stl::at_unsafe(varyings, 0U);
           benchmark::DoNotOptimize(pp);
           benchmark::DoNotOptimize(vv);
           benchmark::DoNotOptimize(window_z);
@@ -150,22 +156,23 @@ void bm_draw_line_varyings_bresenham(benchmark::State& state)
 
   Varyings v0;
   Varyings v1;
-  v0[0U] = rtw::sw_renderer::Vector4F{1.0F, 0.0F, 0.0F, 1.0F};
-  v1[0U] = rtw::sw_renderer::Vector4F{0.0F, 1.0F, 0.0F, 1.0F};
-  v0[1U] = rtw::sw_renderer::Vector4F{0.0F, 0.0F, 0.0F, 0.0F};
-  v1[1U] = rtw::sw_renderer::Vector4F{1.0F, 1.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(v0, 0U) = rtw::sw_renderer::Vector4F{1.0F, 0.0F, 0.0F, 1.0F};
+  rtw::stl::at_unsafe(v1, 0U) = rtw::sw_renderer::Vector4F{0.0F, 1.0F, 0.0F, 1.0F};
+  rtw::stl::at_unsafe(v0, 1U) = rtw::sw_renderer::Vector4F{0.0F, 0.0F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(v1, 1U) = rtw::sw_renderer::Vector4F{1.0F, 1.0F, 0.0F, 0.0F};
 
   const rtw::math::BoundingBoxI bounds{0, 0, 1'023, 1'023};
 
   for (auto _ : state)
   {
+    std::ignore = _;
     rtw::sw_renderer::draw_line_varyings(
         p0, p1, v0, v1, bounds,
         [](const rtw::sw_renderer::Point2I& p, const Varyings& varyings, rtw::sw_renderer::single_precision window_z,
            rtw::sw_renderer::single_precision inv_w)
         {
           auto pp = p;
-          auto vv = varyings[0U];
+          auto vv = rtw::stl::at_unsafe(varyings,0U);
           benchmark::DoNotOptimize(pp);
           benchmark::DoNotOptimize(vv);
           benchmark::DoNotOptimize(window_z);

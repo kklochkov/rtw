@@ -8,6 +8,7 @@ TEST(ContractsQuickEnforceTest, current_semantic)
   EXPECT_EQ(rtw::stl::contracts::current_semantic(), rtw::stl::contracts::EvaluationSemantic::QUICK_ENFORCE);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(ContractsQuickEnforceTest, simple)
 {
   EXPECT_NO_FATAL_FAILURE(RTW_PRE(true, "This precondition should pass"));
@@ -23,11 +24,12 @@ TEST(ContractsQuickEnforceTest, simple)
   EXPECT_DEATH(RTW_POST(false, "This precondition should fail"), ::testing::SizeIs(0));
 
   std::int32_t value = 10;
-  EXPECT_NO_FATAL_FAILURE(RTW_PRE(value = 20, "This precondition should pass"));
+  const auto assign = [&value](const std::int32_t new_value) { return value = new_value; };
+  EXPECT_NO_FATAL_FAILURE(RTW_PRE(assign(20), "This precondition should pass"));
   EXPECT_EQ(value, 20);
-  EXPECT_NO_FATAL_FAILURE(RTW_ASSERT(value = 30, "This precondition should fail"));
+  EXPECT_NO_FATAL_FAILURE(RTW_ASSERT(assign(30), "This precondition should fail"));
   EXPECT_EQ(value, 30);
-  EXPECT_NO_FATAL_FAILURE(RTW_POST(value = 40, "This postcondition should pass"));
+  EXPECT_NO_FATAL_FAILURE(RTW_POST(assign(40), "This postcondition should pass"));
   EXPECT_EQ(value, 40);
 }
 
@@ -63,6 +65,7 @@ TEST(ContractsQuickEnforceTest, function_with_contracts)
   EXPECT_DEATH(function_with_contracts(50), ::testing::SizeIs(0));
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(ContractsQuickEnforceTest, function_throws_exception)
 {
   EXPECT_NO_FATAL_FAILURE(RTW_PRE(function_throws_exception(10) < 100, "Value must be less than 100"));

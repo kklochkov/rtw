@@ -35,7 +35,6 @@ cc_test_with_llvm_symbolizer(
         "static_vector_test.cpp",
         "string_view_test.cpp",
     ],
-    tags = ["no-clang-tidy"],
     deps = [
         "//stl",
         "//stl:format",
@@ -48,7 +47,6 @@ cc_test_with_llvm_symbolizer(
     size = "small",
     srcs = ["contracts_unsafe_test.cpp"],
     local_defines = ["NDEBUG"],
-    tags = ["no-clang-tidy"],
     deps = [
         "//stl",
         "@googletest//:gtest_main",
@@ -60,7 +58,6 @@ cc_test_with_llvm_symbolizer(
     size = "small",
     srcs = ["contracts_ignore_test.cpp"],
     defines = ["RTW_CONTRACTS_IGNORE"],
-    tags = ["no-clang-tidy"],
     deps = [
         "//stl",
         "//stl:format",
@@ -73,7 +70,6 @@ cc_test_with_llvm_symbolizer(
     size = "small",
     srcs = ["contracts_observe_test.cpp"],
     defines = ["RTW_CONTRACTS_OBSERVE"],
-    tags = ["no-clang-tidy"],
     deps = [
         "//stl",
         "//stl:format",
@@ -86,7 +82,6 @@ cc_test_with_llvm_symbolizer(
     size = "small",
     srcs = ["contracts_quick_enforce_test.cpp"],
     defines = ["RTW_CONTRACTS_QUICK_ENFORCE"],
-    tags = ["no-clang-tidy"],
     deps = [
         "//stl",
         "//stl:format",

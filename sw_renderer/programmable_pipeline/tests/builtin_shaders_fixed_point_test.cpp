@@ -15,6 +15,7 @@
 
 #include "multiprecision/fixed_point.h"
 #include "stl/span.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -53,21 +54,33 @@ struct Vertex
 VertexLayout make_layout()
 {
   return VertexLayout{
-      {VertexAttribute{attribute_location::POSITION, offsetof(Vertex, position), ComponentType::FLOAT32, 4U},
-       VertexAttribute{attribute_location::NORMAL, offsetof(Vertex, normal), ComponentType::FLOAT32, 4U},
-       VertexAttribute{attribute_location::UV, offsetof(Vertex, uv), ComponentType::FLOAT32, 4U},
-       VertexAttribute{attribute_location::COLOR, offsetof(Vertex, color), ComponentType::FLOAT32, 4U}},
+      {
+          VertexAttribute{attribute_location::POSITION, offsetof(Vertex, position), ComponentType::FLOAT32, 4U},
+          VertexAttribute{attribute_location::NORMAL, offsetof(Vertex, normal), ComponentType::FLOAT32, 4U},
+          VertexAttribute{attribute_location::UV, offsetof(Vertex, uv), ComponentType::FLOAT32, 4U},
+          VertexAttribute{attribute_location::COLOR, offsetof(Vertex, color), ComponentType::FLOAT32, 4U},
+      },
       sizeof(Vertex)};
 }
 
 Vertex make_vertex(const Vector4F& position, const Vector3F& normal, const Vector2F& uv, const Vector4F& color)
 {
-  return Vertex{{static_cast<float>(position.x()), static_cast<float>(position.y()), static_cast<float>(position.z()),
-                 static_cast<float>(position.w())},
-                {static_cast<float>(normal.x()), static_cast<float>(normal.y()), static_cast<float>(normal.z()), 0.0F},
-                {static_cast<float>(uv.x()), static_cast<float>(uv.y()), 0.0F, 0.0F},
-                {static_cast<float>(color.x()), static_cast<float>(color.y()), static_cast<float>(color.z()),
-                 static_cast<float>(color.w())}};
+  return Vertex{
+      {
+          static_cast<float>(position.x()),
+          static_cast<float>(position.y()),
+          static_cast<float>(position.z()),
+          static_cast<float>(position.w()),
+      },
+      {static_cast<float>(normal.x()), static_cast<float>(normal.y()), static_cast<float>(normal.z()), 0.0F},
+      {static_cast<float>(uv.x()), static_cast<float>(uv.y()), 0.0F, 0.0F},
+      {
+          static_cast<float>(color.x()),
+          static_cast<float>(color.y()),
+          static_cast<float>(color.z()),
+          static_cast<float>(color.w()),
+      },
+  };
 }
 
 std::vector<Vertex> full_screen_triangle()
@@ -75,9 +88,11 @@ std::vector<Vertex> full_screen_triangle()
   const Vector3F normal{0.0F, 0.0F, 1.0F};
   const Vector2F uv{0.0F, 0.0F};
   const Vector4F white{1.0F, 1.0F, 1.0F, 1.0F};
-  return {make_vertex(Vector4F{-1.0F, -1.0F, 0.0F, 1.0F}, normal, uv, white),
-          make_vertex(Vector4F{3.0F, -1.0F, 0.0F, 1.0F}, normal, uv, white),
-          make_vertex(Vector4F{-1.0F, 3.0F, 0.0F, 1.0F}, normal, uv, white)};
+  return {
+      make_vertex(Vector4F{-1.0F, -1.0F, 0.0F, 1.0F}, normal, uv, white),
+      make_vertex(Vector4F{3.0F, -1.0F, 0.0F, 1.0F}, normal, uv, white),
+      make_vertex(Vector4F{-1.0F, 3.0F, 0.0F, 1.0F}, normal, uv, white),
+  };
 }
 
 PipelineState make_state()
@@ -112,12 +127,15 @@ TEST(BuiltinShadersFixedPoint, flat_color_fragment_emits_the_uniform_colour)
 
 TEST(BuiltinShadersFixedPoint, vertex_color_shader_forwards_the_colour)
 {
-  const std::vector<Vertex> vertices{make_vertex(Vector4F{0.0F, 0.0F, 0.0F, 1.0F}, Vector3F{0.0F, 0.0F, 1.0F},
-                                                 Vector2F{0.0F, 0.0F}, Vector4F{0.2F, 0.4F, 0.6F, 1.0F})};
+  const std::vector<Vertex> vertices{
+      make_vertex(Vector4F{0.0F, 0.0F, 0.0F, 1.0F}, Vector3F{0.0F, 0.0F, 1.0F}, Vector2F{0.0F, 0.0F},
+                  Vector4F{0.2F, 0.4F, 0.6F, 1.0F}),
+  };
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   const VertexColorShader shader;
-  expect_vector_near(shader.vertex(stream[0], VertexContext{}).varyings[0U], {0.2, 0.4, 0.6, 1.0});
+  const auto output = shader.vertex(stream.at(0), VertexContext{});
+  expect_vector_near(rtw::stl::at_unsafe(output.varyings, 0U), {0.2, 0.4, 0.6, 1.0});
 }
 
 TEST(BuiltinShadersFixedPoint, textured_shader_samples_the_bound_texture)
@@ -129,21 +147,23 @@ TEST(BuiltinShadersFixedPoint, textured_shader_samples_the_bound_texture)
   shader.set_sampler(Sampler2D{texture, WrapMode::CLAMP_TO_EDGE, FilterMode::NEAREST});
 
   IShaderProgram::DynamicVaryings varyings;
-  varyings[0U] = Vector4F{0.5F, 0.5F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, 0U) = Vector4F{0.5F, 0.5F, 0.0F, 0.0F};
   expect_vector_near(shader.fragment(varyings, FragmentContext{}).color, {1.0, 0.0, 0.0, 1.0});
 }
 
 TEST(BuiltinShadersFixedPoint, lit_shader_is_fully_lit_when_facing_the_light)
 {
-  const std::vector<Vertex> vertices{make_vertex(Vector4F{0.0F, 0.0F, 0.0F, 1.0F}, Vector3F{0.0F, 0.0F, 1.0F},
-                                                 Vector2F{0.0F, 0.0F}, Vector4F{1.0F, 1.0F, 1.0F, 1.0F})};
+  const std::vector<Vertex> vertices{
+      make_vertex(Vector4F{0.0F, 0.0F, 0.0F, 1.0F}, Vector3F{0.0F, 0.0F, 1.0F}, Vector2F{0.0F, 0.0F},
+                  Vector4F{1.0F, 1.0F, 1.0F, 1.0F}),
+  };
   const RawVertexStream stream{make_layout(), stl::as_bytes(stl::make_span(vertices))};
 
   const LitShader shader; // default light direction (0, 0, -1)
   // Exercises the fixed-point normalize + dot now living in the vertex stage; the normal faces the light so the
   // per-vertex intensity saturates at 1 in the varying's x channel.
-  expect_vector_near(shader.vertex(stream[0], VertexContext{}).varyings[LitShader::INTENSITY_VARYING],
-                     {1.0, 0.0, 0.0, 0.0});
+  const auto output = shader.vertex(stream.at(0), VertexContext{});
+  expect_vector_near(rtw::stl::at_unsafe(output.varyings, LitShader::INTENSITY_VARYING), {1.0, 0.0, 0.0, 0.0});
 }
 
 // --- Pipeline fill ----------------------------------------------------------
@@ -179,9 +199,10 @@ TEST(BuiltinShadersFixedPoint, standard_shader_composes_texture_vertex_colour_an
   shader.set_use_lighting(true);
 
   IShaderProgram::DynamicVaryings varyings;
-  varyings[StandardShader::UV_VARYING] = Vector4F{0.5F, 0.5F, 0.0F, 0.0F};
-  varyings[StandardShader::COLOR_VARYING] = Vector4F{0.5F, 0.5F, 0.5F, 1.0F};
-  varyings[StandardShader::LIGHT_VARYING] = Vector4F{1.0F, 0.0F, 0.0F, 0.0F}; // full per-vertex intensity
+  rtw::stl::at_unsafe(varyings, StandardShader::UV_VARYING) = Vector4F{0.5F, 0.5F, 0.0F, 0.0F};
+  rtw::stl::at_unsafe(varyings, StandardShader::COLOR_VARYING) = Vector4F{0.5F, 0.5F, 0.5F, 1.0F};
+  rtw::stl::at_unsafe(varyings, StandardShader::LIGHT_VARYING) =
+      Vector4F{1.0F, 0.0F, 0.0F, 0.0F}; // full per-vertex intensity
 
   // White base * red texture * grey vertex colour, intensity 1 -> (0.5, 0, 0, 1).
   expect_vector_near(shader.fragment(varyings, FragmentContext{}).color, {0.5, 0.0, 0.0, 1.0});

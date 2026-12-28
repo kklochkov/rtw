@@ -1,4 +1,5 @@
 #include "multiprecision/int128.h"
+#include "stl/utility.h"
 
 #include <benchmark/benchmark.h>
 
@@ -13,7 +14,7 @@ namespace
 using rtw::multiprecision::Int128;
 constexpr std::int64_t COUNT = 256;
 
-enum class Width
+enum class Width : std::uint8_t
 {
   SMALL,
   ONE_LIMB,
@@ -45,10 +46,8 @@ std::array<Int128, COUNT> make_values(std::uint64_t seed, const Width width)
   return values;
 }
 
-template <typename Operation>
-void bm_arithmetic(benchmark::State& state,
-                   const Width lhs_width,
-                   const Width rhs_width,
+template <typename OperationT>
+void bm_arithmetic(benchmark::State& state, const Width lhs_width, const Width rhs_width,
                    const bool measure_bit_width_gap = false)
 {
   auto lhs = make_values(0x12'34'56'78'9a'bc'de'f0ULL, lhs_width);
@@ -57,16 +56,18 @@ void bm_arithmetic(benchmark::State& state,
   {
     // Keep both magnitudes two limbs wide while controlling their bit-width gap.
     const auto bit_width_gap = static_cast<std::uint32_t>(state.range(0));
-    constexpr auto TOP_MAGNITUDE_BIT = std::int64_t{1} << 62U;
-    const auto magnitude = [](const Int128 value) {
-      return Int128{(value.hi() & (TOP_MAGNITUDE_BIT - 1)) | TOP_MAGNITUDE_BIT, value.lo()};
+    constexpr auto TOP_MAGNITUDE_BIT = std::uint64_t{1} << 62U;
+    const auto magnitude = [](const Int128 value)
+    {
+      const auto hi = (static_cast<std::uint64_t>(value.hi()) & (TOP_MAGNITUDE_BIT - 1U)) | TOP_MAGNITUDE_BIT;
+      return Int128{static_cast<std::int64_t>(hi), value.lo()};
     };
     for (std::size_t i = 0; i < lhs.size(); ++i)
     {
-      const auto dividend = magnitude(lhs[i]);
-      const auto divisor = magnitude(rhs[i]) >> bit_width_gap;
-      lhs[i] = lhs[i] < 0 ? -dividend : dividend;
-      rhs[i] = rhs[i] < 0 ? -divisor : divisor;
+      const auto dividend = magnitude(rtw::stl::at_unsafe(lhs, i));
+      const auto divisor = magnitude(rtw::stl::at_unsafe(rhs, i)) >> bit_width_gap;
+      rtw::stl::at_unsafe(lhs, i) = rtw::stl::at_unsafe(lhs, i) < 0 ? -dividend : dividend;
+      rtw::stl::at_unsafe(rhs, i) = rtw::stl::at_unsafe(rhs, i) < 0 ? -divisor : divisor;
     }
   }
   // Divisors must stay away from zero and -1, including for full-width data.
@@ -82,7 +83,7 @@ void bm_arithmetic(benchmark::State& state,
   {
     for (std::size_t i = 0; i < lhs.size(); ++i)
     {
-      auto result = Operation{}(lhs[i], rhs[i]);
+      auto result = OperationT{}(rtw::stl::at_unsafe(lhs, i), rtw::stl::at_unsafe(rhs, i));
       benchmark::DoNotOptimize(result);
     }
   }

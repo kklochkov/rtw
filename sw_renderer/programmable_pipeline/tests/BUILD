@@ -18,7 +18,6 @@ cc_test_with_llvm_symbolizer(
         "vertex_layout_test.cpp",
         "vertex_stream_test.cpp",
     ],
-    tags = ["no-clang-tidy"],
     deps = [
         "//sw_renderer:core",
         "//sw_renderer/programmable_pipeline",
@@ -38,7 +37,6 @@ cc_test_with_fixed_point(
         "shader_fixed_point_test.cpp",
         "vertex_input_fixed_point_test.cpp",
     ],
-    tags = ["no-clang-tidy"],
     deps = [
         "//multiprecision",
         "//sw_renderer:core",

@@ -828,6 +828,8 @@ constexpr inline bool EXPECTED_EQUAL = false;
 template <typename LeftT, typename RightT>
 constexpr inline bool EXPECTED_EQUAL<
     LeftT, RightT, std::void_t<decltype(static_cast<bool>(std::declval<LeftT>() == std::declval<RightT>()))>> =
+    // Test the conversion as well as equality: operator== may return a proxy.
+    // NOLINTNEXTLINE(readability-redundant-casting)
     noexcept(static_cast<bool>(std::declval<LeftT>() == std::declval<RightT>()));
 
 template <typename T>

@@ -1,4 +1,5 @@
 #include "stl/static_vector.h"
+#include "stl/utility.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -33,6 +34,7 @@ TEST(StaticVectorTest, constructor)
   EXPECT_DEATH(StaticVector{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticVectorTest, push_back)
 {
   StaticVector vector{10U};
@@ -44,7 +46,7 @@ TEST(StaticVectorTest, push_back)
   {
     const Struct s{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
     vector.push_back(s);
-    EXPECT_EQ(vector[i], s);
+    EXPECT_EQ(rtw::stl::at_unsafe(vector, i), s);
   }
 
   EXPECT_EQ(vector.size(), vector.capacity());
@@ -52,8 +54,8 @@ TEST(StaticVectorTest, push_back)
 
   for (std::size_t i = 0U; i < vector.size(); ++i)
   {
-    EXPECT_EQ(vector[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(vector, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_DEATH(vector.push_back(Struct{}), ".*");
@@ -66,6 +68,7 @@ TEST(StaticVectorTest, push_back)
   EXPECT_TRUE(vector.begin() == vector.end());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticVectorTest, emplace_back)
 {
   StaticVector vector{10U};
@@ -77,17 +80,17 @@ TEST(StaticVectorTest, emplace_back)
   {
     const auto& s = vector.emplace_back(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                                         static_cast<std::uint8_t>(i + 1U));
-    EXPECT_EQ(vector[i], s);
-    EXPECT_EQ(vector[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(vector, i), s);
+    EXPECT_EQ(rtw::stl::at_unsafe(vector, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_EQ(vector.size(), vector.capacity());
 
   for (std::size_t i = 0U; i < vector.size(); ++i)
   {
-    EXPECT_EQ(vector[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(vector, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_DEATH(vector.emplace_back(), ".*");
@@ -98,6 +101,7 @@ TEST(StaticVectorTest, emplace_back)
   EXPECT_TRUE(vector.empty());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticVectorTest, pop_back)
 {
   StaticVector vector{10U};
@@ -115,20 +119,21 @@ TEST(StaticVectorTest, pop_back)
   for (std::size_t i = 0U; i < size; ++i)
   {
     const std::size_t index = vector.size() - 2U;
-    const auto* ptr = &vector[index];
+    const auto* ptr = &rtw::stl::at_unsafe(vector, index);
 
     vector.pop_back();
 
     EXPECT_EQ(vector.size(), vector.capacity() - i - 1U);
     EXPECT_FALSE(vector.empty());
-    EXPECT_EQ(vector[index], (Struct{static_cast<float>(index + 1U), static_cast<std::int32_t>(index + 1U),
-                                     static_cast<std::uint8_t>(index + 1U)}));
-    EXPECT_EQ(ptr, &vector[index]);
+    EXPECT_EQ(rtw::stl::at_unsafe(vector, index),
+              (Struct{static_cast<float>(index + 1U), static_cast<std::int32_t>(index + 1U),
+                      static_cast<std::uint8_t>(index + 1U)}));
+    EXPECT_EQ(ptr, &rtw::stl::at_unsafe(vector, index));
   }
 
   EXPECT_EQ(vector.size(), 1U);
   EXPECT_FALSE(vector.empty());
-  EXPECT_EQ(vector[0U], (Struct{1.0F, 1, 1}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 0U), (Struct{1.0F, 1, 1}));
 
   vector.pop_back();
 
@@ -153,8 +158,8 @@ TEST(StaticVectorTest, iterators)
   std::size_t index = 0U;
   for (const auto& value : vector)
   {
-    EXPECT_EQ(&value, &vector[index]);
-    EXPECT_EQ(value, vector[index]);
+    EXPECT_EQ(&value, &rtw::stl::at_unsafe(vector, index));
+    EXPECT_EQ(value, rtw::stl::at_unsafe(vector, index));
     ++index;
   }
 
@@ -202,7 +207,7 @@ TEST(StaticVectorTest, resize)
   EXPECT_EQ(vector.size(), 5U);
   for (std::size_t i = 0U; i < 5U; ++i)
   {
-    EXPECT_EQ(vector[i], (Struct{}));
+    EXPECT_EQ(rtw::stl::at_unsafe(vector, i), (Struct{}));
   }
 
   // Resize down.
@@ -230,27 +235,26 @@ TEST(StaticVectorTest, insert_by_index)
   // Insert at the beginning.
   vector.insert(0U, Struct{0.0F, 0, 0});
   EXPECT_EQ(vector.size(), 4U);
-  EXPECT_EQ(vector[0U], (Struct{0.0F, 0, 0}));
-  EXPECT_EQ(vector[1U], (Struct{1.0F, 1, 1}));
-  EXPECT_EQ(vector[2U], (Struct{2.0F, 2, 2}));
-  EXPECT_EQ(vector[3U], (Struct{3.0F, 3, 3}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 0U), (Struct{0.0F, 0, 0}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 1U), (Struct{1.0F, 1, 1}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 2U), (Struct{2.0F, 2, 2}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 3U), (Struct{3.0F, 3, 3}));
 
   // Insert in the middle.
   vector.insert(2U, Struct{1.5F, 15, 15});
   EXPECT_EQ(vector.size(), 5U);
-  EXPECT_EQ(vector[2U], (Struct{1.5F, 15, 15}));
-  EXPECT_EQ(vector[3U], (Struct{2.0F, 2, 2}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 2U), (Struct{1.5F, 15, 15}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 3U), (Struct{2.0F, 2, 2}));
 
   // Insert at the end.
   vector.insert(vector.size(), Struct{9.0F, 9, 9});
   EXPECT_EQ(vector.size(), 6U);
-  EXPECT_EQ(vector[5U], (Struct{9.0F, 9, 9}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 5U), (Struct{9.0F, 9, 9}));
 
   // Insert with move.
-  Struct moved{7.0F, 7, 7};
-  vector.insert(1U, std::move(moved));
+  vector.insert(1U, Struct{7.0F, 7, 7});
   EXPECT_EQ(vector.size(), 7U);
-  EXPECT_EQ(vector[1U], (Struct{7.0F, 7, 7}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 1U), (Struct{7.0F, 7, 7}));
 }
 
 TEST(StaticVectorTest, insert_by_iterator)
@@ -265,27 +269,26 @@ TEST(StaticVectorTest, insert_by_iterator)
   auto it = vector.insert(vector.cbegin(), Struct{0.0F, 0, 0});
   EXPECT_EQ(vector.size(), 4U);
   EXPECT_EQ(*it, (Struct{0.0F, 0, 0}));
-  EXPECT_EQ(vector[0U], (Struct{0.0F, 0, 0}));
-  EXPECT_EQ(vector[1U], (Struct{1.0F, 1, 1}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 0U), (Struct{0.0F, 0, 0}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 1U), (Struct{1.0F, 1, 1}));
 
   // Insert in the middle via iterator.
   it = vector.insert(vector.cbegin() + 2, Struct{1.5F, 15, 15});
   EXPECT_EQ(vector.size(), 5U);
   EXPECT_EQ(*it, (Struct{1.5F, 15, 15}));
-  EXPECT_EQ(vector[2U], (Struct{1.5F, 15, 15}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 2U), (Struct{1.5F, 15, 15}));
 
   // Insert at the end via iterator.
   it = vector.insert(vector.cend(), Struct{9.0F, 9, 9});
   EXPECT_EQ(vector.size(), 6U);
   EXPECT_EQ(*it, (Struct{9.0F, 9, 9}));
-  EXPECT_EQ(vector[5U], (Struct{9.0F, 9, 9}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 5U), (Struct{9.0F, 9, 9}));
 
   // Insert with move via iterator.
-  Struct moved{7.0F, 7, 7};
-  it = vector.insert(vector.cbegin() + 1, std::move(moved));
+  it = vector.insert(vector.cbegin() + 1, Struct{7.0F, 7, 7});
   EXPECT_EQ(vector.size(), 7U);
   EXPECT_EQ(*it, (Struct{7.0F, 7, 7}));
-  EXPECT_EQ(vector[1U], (Struct{7.0F, 7, 7}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 1U), (Struct{7.0F, 7, 7}));
 }
 
 TEST(StaticVectorTest, erase_by_index)
@@ -302,10 +305,10 @@ TEST(StaticVectorTest, erase_by_index)
   auto it = vector.erase(2U);
   EXPECT_EQ(vector.size(), 4U);
   EXPECT_EQ(*it, (Struct{4.0F, 4, 4}));
-  EXPECT_EQ(vector[0U], (Struct{1.0F, 1, 1}));
-  EXPECT_EQ(vector[1U], (Struct{2.0F, 2, 2}));
-  EXPECT_EQ(vector[2U], (Struct{4.0F, 4, 4}));
-  EXPECT_EQ(vector[3U], (Struct{5.0F, 5, 5}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 0U), (Struct{1.0F, 1, 1}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 1U), (Struct{2.0F, 2, 2}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 2U), (Struct{4.0F, 4, 4}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 3U), (Struct{5.0F, 5, 5}));
 
   // Erase from the beginning.
   it = vector.erase(0U);
@@ -370,9 +373,9 @@ TEST(StaticVectorTest, front_back_data)
   // Modify via front/back.
   vector.front() = Struct{10.0F, 10, 10};
   vector.back() = Struct{30.0F, 30, 30};
-  EXPECT_EQ(vector[0U], (Struct{10.0F, 10, 10}));
-  EXPECT_EQ(vector[2U], (Struct{30.0F, 30, 30}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 0U), (Struct{10.0F, 10, 10}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vector, 2U), (Struct{30.0F, 30, 30}));
 
   // data() points to first element.
-  EXPECT_EQ(vector.data(), &vector[0U]);
+  EXPECT_EQ(vector.data(), &vector.front());
 }

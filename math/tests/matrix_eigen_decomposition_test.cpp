@@ -1,5 +1,6 @@
 #include "math/matrix_eigen_decomposition.h"
 #include "math/matrix_operations.h"
+#include "math/tests/typed_test_types.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -34,8 +35,7 @@ public:
   }
 };
 
-using FloatingPointTypes = ::testing::Types<float, double>;
-TYPED_TEST_SUITE(EigenDecompositionTest, FloatingPointTypes, );
+TYPED_TEST_SUITE(EigenDecompositionTest, rtw::math::tests::FloatingPointTypes, );
 
 TYPED_TEST(EigenDecompositionTest, matrix3x3)
 {

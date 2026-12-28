@@ -23,6 +23,7 @@ TEST(InplaceStaticFlatUnorderedSet, constructor)
   EXPECT_TRUE(set.begin() == set.end());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticFlatUnorderedSet, emplace_and_operator_brackets)
 {
   {

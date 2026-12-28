@@ -7,6 +7,7 @@
 
 #include "multiprecision/fixed_point.h"
 #include "stl/span.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -40,8 +41,9 @@ public:
   {
     sw::IShaderProgram::VertexShaderOutput out;
     out.position = input.attribute(0U);
-    out.varyings[0U] = sw::Vector4F{static_cast<sw::single_precision>(ctx.vertex_id), sw::single_precision{0},
-                                    sw::single_precision{0}, sw::single_precision{1}};
+    rtw::stl::at_unsafe(out.varyings, 0U) =
+        sw::Vector4F{static_cast<sw::single_precision>(ctx.vertex_id), sw::single_precision{0}, sw::single_precision{0},
+                     sw::single_precision{1}};
     return out;
   }
 
@@ -49,7 +51,7 @@ public:
                                     const sw::FragmentContext& ctx) const override
   {
     sw::FragmentShaderOutput out;
-    out.color = input[0U];
+    out.color = rtw::stl::at_unsafe(input, 0U);
     out.discard = !ctx.front_facing;
     return out;
   }
@@ -67,9 +69,9 @@ TEST(ShaderFixedPoint, dynamic_program_instantiates_and_runs)
   const SolidColorProgram program;
   const sw::IShaderProgram& shader = program;
 
-  const auto vout = shader.vertex(stream[0U], sw::VertexContext{2U, 0U});
+  const auto vout = shader.vertex(stream.at(0U), sw::VertexContext{2U, 0U});
   EXPECT_NEAR(static_cast<double>(vout.position.x()), 1.5, TOLERANCE);
-  EXPECT_NEAR(static_cast<double>(vout.varyings[0U].x()), 2.0, TOLERANCE);
+  EXPECT_NEAR(static_cast<double>(rtw::stl::at_unsafe(vout.varyings, 0U).x()), 2.0, TOLERANCE);
 
   const auto fout = shader.fragment(vout.varyings, sw::FragmentContext{sw::Vector4F{}, 0U, true});
   EXPECT_NEAR(static_cast<double>(fout.color.x()), 2.0, TOLERANCE);

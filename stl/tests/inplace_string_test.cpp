@@ -1,5 +1,6 @@
 #include "stl/format.h"
 #include "stl/inplace_string.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -25,8 +26,8 @@ TEST(InplaceStringTest, constructor)
     rtw::stl::InplaceString<13U> string{str};
     EXPECT_EQ(string.size(), 13U);
     EXPECT_STREQ(string.data(), str);
-    EXPECT_EQ(string[0], 'H');
-    EXPECT_EQ(string[12], '!');
+    EXPECT_EQ(rtw::stl::at_unsafe(string, 0), 'H');
+    EXPECT_EQ(rtw::stl::at_unsafe(string, 12), '!');
     EXPECT_TRUE(string.starts_with("Hello"));
     EXPECT_TRUE(string.ends_with("World!"));
     EXPECT_FALSE(string.begin() == string.end());
@@ -37,8 +38,8 @@ TEST(InplaceStringTest, constructor)
     rtw::stl::InplaceString string{"Hello, World!"};
     EXPECT_EQ(string.size(), 13U);
     EXPECT_STREQ(string.data(), "Hello, World!");
-    EXPECT_EQ(string[0], 'H');
-    EXPECT_EQ(string[12], '!');
+    EXPECT_EQ(rtw::stl::at_unsafe(string, 0), 'H');
+    EXPECT_EQ(rtw::stl::at_unsafe(string, 12), '!');
     EXPECT_TRUE(string.starts_with("Hello"));
     EXPECT_TRUE(string.ends_with("World!"));
     EXPECT_FALSE(string.begin() == string.end());
@@ -73,10 +74,10 @@ TEST(InplaceStringTest, push_back)
   EXPECT_EQ(string.size(), 0U);
   string.push_back('H');
   EXPECT_EQ(string.size(), 1U);
-  EXPECT_EQ(string[0], 'H');
+  EXPECT_EQ(rtw::stl::at_unsafe(string, 0), 'H');
   string.push_back('e');
   EXPECT_EQ(string.size(), 2U);
-  EXPECT_EQ(string[1], 'e');
+  EXPECT_EQ(rtw::stl::at_unsafe(string, 1), 'e');
   string.push_back('l');
   string.push_back('l');
   string.push_back('o');
@@ -87,9 +88,9 @@ TEST(InplaceStringTest, push_back)
 TEST(InplaceStringTest, operator_brackets)
 {
   rtw::stl::InplaceString string{"Hello, World!"};
-  EXPECT_EQ(string[0], 'H');
-  EXPECT_EQ(string[12], '!');
-  EXPECT_DEATH(string[13], ".*");
+  EXPECT_EQ(rtw::stl::at_unsafe(string, 0), 'H');
+  EXPECT_EQ(rtw::stl::at_unsafe(string, 12), '!');
+  EXPECT_DEATH(rtw::stl::at_unsafe(string, 13), ".*");
 }
 
 TEST(InplaceStringTest, operator_plus_equal)
@@ -136,7 +137,7 @@ TEST(InplaceStringTest, begin_and_end)
   EXPECT_EQ(*it, 'H');
   ++it; // NOLINT
   EXPECT_EQ(*it, 'e');
-  it = string.end() - 1;
+  it = std::prev(string.end());
   EXPECT_EQ(*it, '!');
 }
 
@@ -246,8 +247,8 @@ constexpr auto make_constexpr_string()
 }
 
 static_assert(make_constexpr_string().size() == 12U, "constexpr string size");
-static_assert(make_constexpr_string()[0U] == 'H', "constexpr string[0]");
-static_assert(make_constexpr_string()[5U] == ',', "constexpr string[5]");
+static_assert(rtw::stl::at_unsafe(make_constexpr_string(), 0U) == 'H', "constexpr string[0]");
+static_assert(rtw::stl::at_unsafe(make_constexpr_string(), 5U) == ',', "constexpr string[5]");
 static_assert(!make_constexpr_string().empty(), "constexpr string not empty");
 static_assert(make_constexpr_string().capacity() == 16U, "constexpr string capacity");
 
@@ -261,8 +262,8 @@ constexpr auto make_constexpr_string_push_pop()
 }
 
 static_assert(make_constexpr_string_push_pop().size() == 2U, "constexpr string push/pop size");
-static_assert(make_constexpr_string_push_pop()[0U] == 'a', "constexpr string push/pop[0]");
-static_assert(make_constexpr_string_push_pop()[1U] == 'b', "constexpr string push/pop[1]");
+static_assert(rtw::stl::at_unsafe(make_constexpr_string_push_pop(), 0U) == 'a', "constexpr string push/pop[0]");
+static_assert(rtw::stl::at_unsafe(make_constexpr_string_push_pop(), 1U) == 'b', "constexpr string push/pop[1]");
 
 constexpr auto make_constexpr_string_comparison()
 {
@@ -281,7 +282,7 @@ constexpr auto make_constexpr_string_clear()
 }
 
 static_assert(make_constexpr_string_clear().empty(), "constexpr string clear");
-static_assert(make_constexpr_string_clear().size() == 0U, "constexpr string clear size");
+static_assert(make_constexpr_string_clear().empty(), "constexpr string clear");
 
 constexpr auto make_constexpr_string_find()
 {

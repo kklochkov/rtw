@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stl/static_contiguous_storage.h"
+#include "stl/utility.h"
 
 namespace rtw::stl
 {
@@ -53,8 +54,8 @@ public:
   bool empty() const noexcept { return storage_.empty(); }
   size_type capacity() const noexcept { return storage_.capacity(); }
 
-  reference operator[](const size_type index) noexcept { return storage_[index]; }
-  const_reference operator[](const size_type index) const noexcept { return storage_[index]; }
+  reference operator[](const size_type index) noexcept { return at_unsafe(storage_, index); }
+  const_reference operator[](const size_type index) const noexcept { return at_unsafe(storage_, index); }
 
   iterator begin() noexcept { return storage_.begin(); }
   const_iterator begin() const noexcept { return storage_.begin(); }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stl/static_contiguous_storage.h"
+#include "stl/utility.h"
 
 namespace rtw::stl
 {
@@ -129,9 +130,9 @@ public:
     storage_.construct_for_overwrite_at(size());
     for (size_type i = size() - 1U; i > index; --i)
     {
-      storage_[i] = std::move(storage_[i - 1U]);
+      at_unsafe(storage_, i) = std::move(at_unsafe(storage_, i - 1U));
     }
-    storage_[index] = std::move(value);
+    at_unsafe(storage_, index) = std::move(value);
     return begin() + static_cast<typename iterator::difference_type>(index);
   }
 
@@ -164,7 +165,7 @@ public:
     assert(index < size());
     for (size_type i = index; i < size() - 1U; ++i)
     {
-      storage_[i] = std::move(storage_[i + 1U]);
+      at_unsafe(storage_, i) = std::move(at_unsafe(storage_, i + 1U));
     }
     storage_.destruct_at(size() - 1U);
     return begin() + static_cast<typename iterator::difference_type>(index);
@@ -188,7 +189,7 @@ public:
   constexpr reference operator[](const size_type index) noexcept
   {
     assert(index < size());
-    return storage_[index];
+    return at_unsafe(storage_, index);
   }
 
   /// @brief Returns a const reference to the element at @p index.
@@ -197,7 +198,7 @@ public:
   constexpr const_reference operator[](const size_type index) const noexcept
   {
     assert(index < size());
-    return storage_[index];
+    return at_unsafe(storage_, index);
   }
 
   /// @brief Returns a reference to the first element.
@@ -205,7 +206,7 @@ public:
   constexpr reference front() noexcept
   {
     assert(!empty());
-    return storage_[0U];
+    return at_unsafe(storage_, 0U);
   }
 
   /// @brief Returns a const reference to the first element.
@@ -221,7 +222,7 @@ public:
   constexpr reference back() noexcept
   {
     assert(!empty());
-    return storage_[size() - 1U];
+    return at_unsafe(storage_, size() - 1U);
   }
 
   /// @brief Returns a const reference to the last element.

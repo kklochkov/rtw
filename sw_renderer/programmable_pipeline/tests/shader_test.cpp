@@ -7,6 +7,7 @@
 #include "sw_renderer/types.h"
 
 #include "stl/span.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -25,10 +26,10 @@ namespace stl = rtw::stl;
 /// A typed varyings overlay: one vec4 slot exposed as an RGB color.
 struct TestVaryings : sw::VaryingsBase<TestVaryings, sw::single_precision, 2>
 {
-  sw::Vector3F color() const { return regs[0].xyz(); }
+  sw::Vector3F color() const { return rtw::stl::at_unsafe(regs, 0).xyz(); }
   void set_color(const sw::Vector3F& value)
   {
-    regs[0] = sw::Vector4F{value.x(), value.y(), value.z(), sw::single_precision{0}};
+    rtw::stl::at_unsafe(regs, 0) = sw::Vector4F{value.x(), value.y(), value.z(), sw::single_precision{0}};
   }
 };
 
@@ -41,8 +42,9 @@ public:
   {
     sw::VertexShaderOutput<sw::IShaderProgram::DynamicVaryings> out;
     out.position = vertex_input.attribute(0U);
-    out.varyings[0U] = sw::Vector4F{static_cast<sw::single_precision>(ctx.vertex_id), sw::single_precision{0},
-                                    sw::single_precision{0}, sw::single_precision{1}};
+    rtw::stl::at_unsafe(out.varyings, 0U) =
+        sw::Vector4F{static_cast<sw::single_precision>(ctx.vertex_id), sw::single_precision{0}, sw::single_precision{0},
+                     sw::single_precision{1}};
     return out;
   }
 
@@ -50,7 +52,7 @@ public:
                                     const sw::FragmentContext& ctx) const override
   {
     sw::FragmentShaderOutput out;
-    out.color = varyings[0U];
+    out.color = rtw::stl::at_unsafe(varyings, 0U);
     out.discard = !ctx.front_facing;
     return out;
   }
@@ -115,9 +117,9 @@ TEST(DynamicProgram, dispatches_through_base_interface)
   const TestDynamicProgram program;
   const sw::IShaderProgram& shader = program;
 
-  const auto vout = shader.vertex(stream[0U], sw::VertexContext{4U, 0U});
+  const auto vout = shader.vertex(stream.at(0U), sw::VertexContext{4U, 0U});
   EXPECT_EQ(vout.position, (sw::Vector4F{1.0F, 2.0F, 3.0F, 1.0F}));
-  EXPECT_EQ(vout.varyings[0U], (sw::Vector4F{4.0F, 0.0F, 0.0F, 1.0F}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vout.varyings, 0U), (sw::Vector4F{4.0F, 0.0F, 0.0F, 1.0F}));
 
   const auto fout = shader.fragment(vout.varyings, sw::FragmentContext{sw::Vector4F{}, 0U, true});
   EXPECT_EQ(fout.color, (sw::Vector4F{4.0F, 0.0F, 0.0F, 1.0F}));

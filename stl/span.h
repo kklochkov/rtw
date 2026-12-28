@@ -86,7 +86,7 @@ public:
   }
 
   template <size_type N>
-  explicit Span(element_type (&array)[N]) noexcept : data_{array}, size_{N}
+  explicit Span(element_type (&array)[N]) noexcept : data_{std::addressof(array[0])}, size_{N}
   {
   }
 

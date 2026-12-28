@@ -31,6 +31,7 @@ TEST(StaticStackTest, constructor)
   EXPECT_DEATH(StaticStack{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticStackTest, push_pop)
 {
   StaticStack stack{10U};
@@ -73,6 +74,7 @@ TEST(StaticStackTest, push_pop)
   EXPECT_DEATH(stack.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(StaticStackTest, emplace_pop)
 {
   StaticStack stack{10U};

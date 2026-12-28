@@ -1,4 +1,5 @@
 #include "stl/packed_buffer.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -32,6 +33,7 @@ TEST(PackedBufferTest, constructor)
   EXPECT_DEATH(PackedBuffer{0U}, ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(PackedBufferTest, push_back)
 {
   PackedBuffer buffer{10U};
@@ -43,7 +45,7 @@ TEST(PackedBufferTest, push_back)
   {
     const Struct s{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
     buffer.push_back(s);
-    EXPECT_EQ(buffer[i], s);
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), s);
   }
 
   EXPECT_EQ(buffer.size(), buffer.capacity());
@@ -51,8 +53,8 @@ TEST(PackedBufferTest, push_back)
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_DEATH(buffer.push_back(Struct{}), ".*");
@@ -65,6 +67,7 @@ TEST(PackedBufferTest, push_back)
   EXPECT_TRUE(buffer.begin() == buffer.end());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(PackedBufferTest, emplace_back)
 {
   PackedBuffer buffer{10U};
@@ -76,17 +79,17 @@ TEST(PackedBufferTest, emplace_back)
   {
     const auto& s = buffer.emplace_back(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                                         static_cast<std::uint8_t>(i + 1U));
-    EXPECT_EQ(buffer[i], s);
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), s);
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_EQ(buffer.size(), buffer.capacity());
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_DEATH(buffer.emplace_back(), ".*");
@@ -97,6 +100,7 @@ TEST(PackedBufferTest, emplace_back)
   EXPECT_TRUE(buffer.empty());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(PackedBufferTest, remove)
 {
   PackedBuffer buffer{10U};
@@ -116,21 +120,21 @@ TEST(PackedBufferTest, remove)
     for (std::size_t i = 0U; i < size; ++i)
     {
       const std::size_t index = 0U;
-      const auto* ptr = &buffer[index];
+      const auto* ptr = &rtw::stl::at_unsafe(buffer, index);
 
       buffer.remove(index);
 
       EXPECT_EQ(buffer.size(), buffer.capacity() - i - 1U);
       EXPECT_FALSE(buffer.empty());
-      EXPECT_EQ(buffer[index],
+      EXPECT_EQ(rtw::stl::at_unsafe(buffer, index),
                 (Struct{static_cast<float>(buffer.size() + 1U), static_cast<std::int32_t>(buffer.size() + 1U),
                         static_cast<std::uint8_t>(buffer.size() + 1U)}));
-      EXPECT_EQ(ptr, &buffer[index]);
+      EXPECT_EQ(ptr, &rtw::stl::at_unsafe(buffer, index));
     }
 
     EXPECT_EQ(buffer.size(), 1U);
     EXPECT_FALSE(buffer.empty());
-    EXPECT_EQ(buffer[0U], (Struct{2.0F, 2, 2}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), (Struct{2.0F, 2, 2}));
 
     buffer.remove(0U);
 
@@ -151,20 +155,21 @@ TEST(PackedBufferTest, remove)
     for (std::size_t i = 0U; i < size; ++i)
     {
       const std::size_t index = buffer.size() - 2U;
-      const auto* ptr = &buffer[index];
+      const auto* ptr = &rtw::stl::at_unsafe(buffer, index);
 
       buffer.remove(buffer.size() - 1U);
 
       EXPECT_EQ(buffer.size(), buffer.capacity() - i - 1U);
       EXPECT_FALSE(buffer.empty());
-      EXPECT_EQ(buffer[index], (Struct{static_cast<float>(index + 1U), static_cast<std::int32_t>(index + 1U),
-                                       static_cast<std::uint8_t>(index + 1U)}));
-      EXPECT_EQ(ptr, &buffer[index]);
+      EXPECT_EQ(rtw::stl::at_unsafe(buffer, index),
+                (Struct{static_cast<float>(index + 1U), static_cast<std::int32_t>(index + 1U),
+                        static_cast<std::uint8_t>(index + 1U)}));
+      EXPECT_EQ(ptr, &rtw::stl::at_unsafe(buffer, index));
     }
 
     EXPECT_EQ(buffer.size(), 1U);
     EXPECT_FALSE(buffer.empty());
-    EXPECT_EQ(buffer[0U], (Struct{1.0F, 1, 1}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), (Struct{1.0F, 1, 1}));
 
     buffer.remove(0U);
 
@@ -190,8 +195,8 @@ TEST(PackedBufferTest, iterators)
   std::size_t index = 0U;
   for (const auto& value : buffer)
   {
-    EXPECT_EQ(&value, &buffer[index]);
-    EXPECT_EQ(value, buffer[index]);
+    EXPECT_EQ(&value, &rtw::stl::at_unsafe(buffer, index));
+    EXPECT_EQ(value, rtw::stl::at_unsafe(buffer, index));
     ++index;
   }
 

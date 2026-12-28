@@ -1,4 +1,5 @@
 #include "stl/packed_buffer.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -34,6 +35,7 @@ TEST(InplacePackedBufferTest, constructor)
   EXPECT_TRUE(buffer.begin() == buffer.end());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplacePackedBufferTest, push_back)
 {
   InplacePackedBuffer buffer;
@@ -45,7 +47,7 @@ TEST(InplacePackedBufferTest, push_back)
   {
     const Struct s{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
     buffer.push_back(s);
-    EXPECT_EQ(buffer[i], s);
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), s);
   }
 
   EXPECT_EQ(buffer.size(), buffer.capacity());
@@ -53,8 +55,8 @@ TEST(InplacePackedBufferTest, push_back)
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_DEATH(buffer.push_back(Struct{}), ".*");
@@ -67,6 +69,7 @@ TEST(InplacePackedBufferTest, push_back)
   EXPECT_TRUE(buffer.begin() == buffer.end());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplacePackedBufferTest, emplace_back)
 {
   InplacePackedBuffer buffer;
@@ -78,17 +81,17 @@ TEST(InplacePackedBufferTest, emplace_back)
   {
     const auto& s = buffer.emplace_back(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                                         static_cast<std::uint8_t>(i + 1U));
-    EXPECT_EQ(buffer[i], s);
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), s);
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_EQ(buffer.size(), buffer.capacity());
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_DEATH(buffer.emplace_back(), ".*");
@@ -99,6 +102,7 @@ TEST(InplacePackedBufferTest, emplace_back)
   EXPECT_TRUE(buffer.empty());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplacePackedBufferTest, remove)
 {
   InplacePackedBuffer buffer;
@@ -118,21 +122,21 @@ TEST(InplacePackedBufferTest, remove)
     for (std::size_t i = 0U; i < size; ++i)
     {
       const std::size_t index = 0U;
-      const auto* ptr = &buffer[index];
+      const auto* ptr = &rtw::stl::at_unsafe(buffer, index);
 
       buffer.remove(index);
 
       EXPECT_EQ(buffer.size(), buffer.capacity() - i - 1U);
       EXPECT_FALSE(buffer.empty());
-      EXPECT_EQ(buffer[index],
+      EXPECT_EQ(rtw::stl::at_unsafe(buffer, index),
                 (Struct{static_cast<float>(buffer.size() + 1U), static_cast<std::int32_t>(buffer.size() + 1U),
                         static_cast<std::uint8_t>(buffer.size() + 1U)}));
-      EXPECT_EQ(ptr, &buffer[index]);
+      EXPECT_EQ(ptr, &rtw::stl::at_unsafe(buffer, index));
     }
 
     EXPECT_EQ(buffer.size(), 1U);
     EXPECT_FALSE(buffer.empty());
-    EXPECT_EQ(buffer[0U], (Struct{2.0F, 2, 2}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), (Struct{2.0F, 2, 2}));
 
     buffer.remove(0U);
 
@@ -153,20 +157,21 @@ TEST(InplacePackedBufferTest, remove)
     for (std::size_t i = 0U; i < size; ++i)
     {
       const std::size_t index = buffer.size() - 2U;
-      const auto* ptr = &buffer[index];
+      const auto* ptr = &rtw::stl::at_unsafe(buffer, index);
 
       buffer.remove(buffer.size() - 1U);
 
       EXPECT_EQ(buffer.size(), buffer.capacity() - i - 1U);
       EXPECT_FALSE(buffer.empty());
-      EXPECT_EQ(buffer[index], (Struct{static_cast<float>(index + 1U), static_cast<std::int32_t>(index + 1U),
-                                       static_cast<std::uint8_t>(index + 1U)}));
-      EXPECT_EQ(ptr, &buffer[index]);
+      EXPECT_EQ(rtw::stl::at_unsafe(buffer, index),
+                (Struct{static_cast<float>(index + 1U), static_cast<std::int32_t>(index + 1U),
+                        static_cast<std::uint8_t>(index + 1U)}));
+      EXPECT_EQ(ptr, &rtw::stl::at_unsafe(buffer, index));
     }
 
     EXPECT_EQ(buffer.size(), 1U);
     EXPECT_FALSE(buffer.empty());
-    EXPECT_EQ(buffer[0U], (Struct{1.0F, 1, 1}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), (Struct{1.0F, 1, 1}));
 
     buffer.remove(0U);
 
@@ -192,8 +197,8 @@ TEST(InplacePackedBufferTest, iterators)
   std::size_t index = 0U;
   for (const auto& value : buffer)
   {
-    EXPECT_EQ(&value, &buffer[index]);
-    EXPECT_EQ(value, buffer[index]);
+    EXPECT_EQ(&value, &rtw::stl::at_unsafe(buffer, index));
+    EXPECT_EQ(value, rtw::stl::at_unsafe(buffer, index));
     ++index;
   }
 
@@ -239,8 +244,10 @@ constexpr auto make_constexpr_packed_buffer()
 }
 
 static_assert(make_constexpr_packed_buffer().size() == 4U, "constexpr packed_buffer size");
-static_assert(make_constexpr_packed_buffer()[0U] == PBConstexprVal{1}, "constexpr packed_buffer [0]");
-static_assert(make_constexpr_packed_buffer()[3U] == PBConstexprVal{4}, "constexpr packed_buffer [3]");
+static_assert(rtw::stl::at_unsafe(make_constexpr_packed_buffer(), 0U) == PBConstexprVal{1},
+              "constexpr packed_buffer [0]");
+static_assert(rtw::stl::at_unsafe(make_constexpr_packed_buffer(), 3U) == PBConstexprVal{4},
+              "constexpr packed_buffer [3]");
 static_assert(!make_constexpr_packed_buffer().empty(), "constexpr packed_buffer not empty");
 static_assert(!make_constexpr_packed_buffer().full(), "constexpr packed_buffer not full");
 static_assert(make_constexpr_packed_buffer().capacity() == 8U, "constexpr packed_buffer capacity");
@@ -256,7 +263,8 @@ constexpr auto make_constexpr_packed_buffer_with_pop()
 }
 
 static_assert(make_constexpr_packed_buffer_with_pop().size() == 2U, "constexpr packed_buffer pop size");
-static_assert(make_constexpr_packed_buffer_with_pop()[1U] == PBConstexprVal{20}, "constexpr packed_buffer pop [1]");
+static_assert(rtw::stl::at_unsafe(make_constexpr_packed_buffer_with_pop(), 1U) == PBConstexprVal{20},
+              "constexpr packed_buffer pop [1]");
 
 constexpr auto make_constexpr_packed_buffer_with_remove()
 {
@@ -270,11 +278,11 @@ constexpr auto make_constexpr_packed_buffer_with_remove()
 }
 
 static_assert(make_constexpr_packed_buffer_with_remove().size() == 3U, "constexpr packed_buffer remove size");
-static_assert(make_constexpr_packed_buffer_with_remove()[0U] == PBConstexprVal{1},
+static_assert(rtw::stl::at_unsafe(make_constexpr_packed_buffer_with_remove(), 0U) == PBConstexprVal{1},
               "constexpr packed_buffer remove [0]");
-static_assert(make_constexpr_packed_buffer_with_remove()[1U] == PBConstexprVal{4},
+static_assert(rtw::stl::at_unsafe(make_constexpr_packed_buffer_with_remove(), 1U) == PBConstexprVal{4},
               "constexpr packed_buffer remove [1] (swapped)");
-static_assert(make_constexpr_packed_buffer_with_remove()[2U] == PBConstexprVal{3},
+static_assert(rtw::stl::at_unsafe(make_constexpr_packed_buffer_with_remove(), 2U) == PBConstexprVal{3},
               "constexpr packed_buffer remove [2]");
 
 constexpr auto make_constexpr_packed_buffer_front_back()
@@ -299,7 +307,7 @@ constexpr auto make_constexpr_packed_buffer_cleared()
   return buf;
 }
 
-static_assert(make_constexpr_packed_buffer_cleared().size() == 0U, "constexpr packed_buffer clear");
+static_assert(make_constexpr_packed_buffer_cleared().empty(), "constexpr packed_buffer clear");
 static_assert(make_constexpr_packed_buffer_cleared().empty(), "constexpr packed_buffer empty after clear");
 
 } // namespace

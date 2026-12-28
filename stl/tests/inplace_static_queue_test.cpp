@@ -105,6 +105,7 @@ static_assert(make_constexpr_queue_clear().front() == QueueVal{10}, "constexpr q
 
 } // namespace
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticQueueTest, push_pop)
 {
   InplaceStaticQueue queue;
@@ -147,6 +148,7 @@ TEST(InplaceStaticQueueTest, push_pop)
   EXPECT_DEATH(queue.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticQueueTest, emplace_pop)
 {
   InplaceStaticQueue queue;

@@ -60,18 +60,8 @@ constexpr StringView to_string_view(const DetectionMode detection_mode) noexcept
 namespace details
 {
 
-void handle_contract_violation(const EvaluationSemantic semantic, const DetectionMode detection_mode,
-                               const char* comment, const AssertionKind assertion_kind,
-                               const SourceLocation source_location) noexcept
+namespace
 {
-  const auto evaluation_exception =
-      detection_mode == DetectionMode::EVALUATION_EXCEPTION ? std::current_exception() : nullptr;
-  const ContractViolation violation{comment,        source_location, evaluation_exception,
-                                    assertion_kind, semantic,        detection_mode};
-  rtw::stl::contracts::handle_contract_violation(violation);
-}
-
-} // namespace details
 
 void invoke_default_contract_violation_handler(const ContractViolation& violation) noexcept
 {
@@ -106,16 +96,21 @@ void invoke_default_contract_violation_handler(const ContractViolation& violatio
   }
 
   std::cerr.flush();
-
-  if (violation.is_terminating())
-  {
-    std::terminate();
-  }
 }
 
-void handle_contract_violation(const ContractViolation& violation) noexcept
+} // namespace
+
+void handle_contract_violation(const EvaluationSemantic semantic, const DetectionMode detection_mode,
+                               const char* comment, const AssertionKind assertion_kind,
+                               const SourceLocation source_location) noexcept
 {
+  const auto evaluation_exception =
+      detection_mode == DetectionMode::EVALUATION_EXCEPTION ? std::current_exception() : nullptr;
+  const ContractViolation violation{comment,        source_location, evaluation_exception,
+                                    assertion_kind, semantic,        detection_mode};
   invoke_default_contract_violation_handler(violation);
 }
+
+} // namespace details
 
 } // namespace rtw::stl::contracts

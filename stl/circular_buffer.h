@@ -1,6 +1,7 @@
 #pragma once
 
 #include "stl/static_contiguous_storage.h"
+#include "stl/utility.h"
 
 namespace rtw::stl
 {
@@ -59,7 +60,7 @@ public:
     {
     }
 
-    constexpr reference operator*() const noexcept { return (*container_)[index_]; }
+    constexpr reference operator*() const noexcept { return at_unsafe(*container_, index_); }
     constexpr pointer operator->() const noexcept { return &(*container_)[index_]; }
 
     constexpr CircularBufferIterator& operator++() noexcept
@@ -70,7 +71,7 @@ public:
 
     constexpr reference operator[](const difference_type offset) const noexcept
     {
-      return (*container_)[index_ + offset];
+      return at_unsafe(*container_, index_ + offset);
     }
 
     constexpr CircularBufferIterator operator++(int) noexcept
@@ -234,7 +235,7 @@ public:
   constexpr reference front() noexcept
   {
     assert(!empty());
-    return storage_[head_];
+    return at_unsafe(storage_, head_);
   }
 
   /// @brief Returns a const reference to the front (oldest) element.
@@ -250,7 +251,7 @@ public:
   constexpr reference back() noexcept
   {
     assert(!empty());
-    return storage_[get_back_index()];
+    return at_unsafe(storage_, get_back_index());
   }
 
   /// @brief Returns a const reference to the back (newest) element.
@@ -267,7 +268,7 @@ public:
   constexpr reference operator[](const size_type index) noexcept
   {
     assert(index < size());
-    return storage_[get_index(index)];
+    return at_unsafe(storage_, get_index(index));
   }
 
   /// @brief Returns a const reference to the element at logical @p index (0 = front).

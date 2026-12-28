@@ -35,6 +35,7 @@ TEST(InplaceStaticFlatUnorderedMap, constructor)
   EXPECT_TRUE(map.begin() == map.end());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticFlatUnorderedMap, emplace_and_operator_brackets)
 {
   {

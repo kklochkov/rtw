@@ -40,6 +40,7 @@ TEST(InplaceStaticPriorityQueueTest, constructor)
   EXPECT_DEATH(queue.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticPriorityQueueTest, push_pop)
 {
   InplaceStaticPriorityQueue queue;
@@ -79,6 +80,7 @@ TEST(InplaceStaticPriorityQueueTest, push_pop)
   EXPECT_DEATH(queue.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticPriorityQueueTest, emplace_pop)
 {
   InplaceStaticPriorityQueue queue;
@@ -117,6 +119,7 @@ TEST(InplaceStaticPriorityQueueTest, emplace_pop)
   EXPECT_DEATH(queue.pop(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticPriorityQueueTest, max_queue_additional_tests)
 {
   rtw::stl::InplaceStaticPriorityQueue<std::int32_t, 10U> queue;
@@ -208,6 +211,7 @@ TEST(InplaceStaticPriorityQueueTest, max_queue_additional_tests)
   }
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceStaticPriorityQueueTest, min_queue_additional_tests)
 {
   rtw::stl::InplaceStaticPriorityQueue<std::int32_t, 10U, std::greater<std::int32_t>> queue;
@@ -363,6 +367,6 @@ constexpr auto make_constexpr_pq_clear()
 }
 
 static_assert(make_constexpr_pq_clear().empty(), "constexpr pq clear");
-static_assert(make_constexpr_pq_clear().size() == 0U, "constexpr pq clear size");
+static_assert(make_constexpr_pq_clear().empty(), "constexpr pq clear");
 
 } // namespace

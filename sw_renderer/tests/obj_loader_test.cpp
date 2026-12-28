@@ -4,6 +4,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <array>
+
 namespace
 {
 
@@ -74,7 +76,7 @@ f 7//1 8//2 9//3
   };
   EXPECT_THAT(mesh.vertices, testing::ElementsAreArray(expected_vertices));
 
-  const rtw::sw_renderer::Face expected_faces[] = {
+  const std::array expected_faces = {
       make_face({1U, 2U, 3U}, {}, {}),
       make_face({3U, 4U, 5U}, {1U, 2U, 3U}, {}),
       make_face({6U, 3U, 7U}, {4U, 5U, 6U}, {1U, 3U, 5U}),
@@ -82,11 +84,11 @@ f 7//1 8//2 9//3
   };
   for (std::size_t i = 0U; i < mesh.faces.size(); ++i)
   {
-    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-constant-array-index)
-    ASSERT_EQ(mesh.faces[i].vertex_indices, expected_faces[i].vertex_indices);
-    ASSERT_EQ(mesh.faces[i].texture_indices, expected_faces[i].texture_indices);
-    ASSERT_EQ(mesh.faces[i].normal_indices, expected_faces[i].normal_indices);
-    // NOLINTEND(cppcoreguidelines-pro-bounds-constant-array-index)
+    const auto& face = mesh.faces.at(i);
+    const auto& expected_face = expected_faces.at(i);
+    ASSERT_EQ(face.vertex_indices, expected_face.vertex_indices);
+    ASSERT_EQ(face.texture_indices, expected_face.texture_indices);
+    ASSERT_EQ(face.normal_indices, expected_face.normal_indices);
   }
 }
 
@@ -112,13 +114,15 @@ map_Ka ambient.png
 map_Kd diffuse.png
 map_Ks specular.png)");
 
-  const rtw::sw_renderer::Material expected_material = {"Textured",
-                                                        "ambient.png",
-                                                        "diffuse.png",
-                                                        "specular.png",
-                                                        {0.2F, 0.4F, 0.8F, 1.0F},
-                                                        {1.0F, 0.4F, 0.2F, 1.0F},
-                                                        {0.2F, 0.4F, 0.8F, 1.0F}};
+  const rtw::sw_renderer::Material expected_material = {
+      "Textured",
+      "ambient.png",
+      "diffuse.png",
+      "specular.png",
+      {0.2F, 0.4F, 0.8F, 1.0F},
+      {1.0F, 0.4F, 0.2F, 1.0F},
+      {0.2F, 0.4F, 0.8F, 1.0F},
+  };
 
   rtw::sw_renderer::Mesh mesh;
   rtw::sw_renderer::load_mtl(stream, mesh);
@@ -163,7 +167,7 @@ TEST(ObjLoader, load_obj_from_file)
   ASSERT_EQ(faces.size(), 12);
 
   // clang-format off
-  const rtw::sw_renderer::Face expected_faces[] = {
+  const std::array expected_faces = {
       make_face({5U, 3U, 1U}, { 1U,  2U,  3U}, {1U, 1U, 1U}, "White"),
       make_face({5U, 7U, 3U}, { 1U,  4U,  2U}, {1U, 1U, 1U}, "White"),
       make_face({2U, 8U, 6U}, { 5U,  6U,  7U}, {2U, 2U, 2U}, "Yellow"),
@@ -180,8 +184,8 @@ TEST(ObjLoader, load_obj_from_file)
   // clang-format on
   for (std::size_t i = 0U; i < faces.size(); ++i)
   {
-    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-constant-array-index)
-    const auto expected_face = expected_faces[i];
+    const auto& face = faces.at(i);
+    const auto& expected_face = expected_faces.at(i);
 
     ASSERT_TRUE(expected_face.texture_indices.has_value());
     ASSERT_TRUE(expected_face.normal_indices.has_value());
@@ -191,11 +195,10 @@ TEST(ObjLoader, load_obj_from_file)
       continue;
     }
 
-    ASSERT_EQ(faces[i].vertex_indices, expected_face.vertex_indices) << "Face " << i;
-    ASSERT_EQ(faces[i].texture_indices, *expected_face.texture_indices) << "Face " << i;
-    ASSERT_EQ(faces[i].normal_indices, *expected_face.normal_indices) << "Face " << i;
-    ASSERT_EQ(faces[i].material, expected_faces[i].material);
-    // NOLINTEND(cppcoreguidelines-pro-bounds-constant-array-index)
+    ASSERT_EQ(face.vertex_indices, expected_face.vertex_indices) << "Face " << i;
+    ASSERT_EQ(face.texture_indices, *expected_face.texture_indices) << "Face " << i;
+    ASSERT_EQ(face.normal_indices, *expected_face.normal_indices) << "Face " << i;
+    ASSERT_EQ(face.material, expected_face.material);
   }
 
   const auto& materials = mesh->materials;
@@ -206,42 +209,48 @@ TEST(ObjLoader, load_obj_from_file)
     if (name == "Blue")
     {
       const auto expected_material = rtw::sw_renderer::Material{
-          "Blue", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {0.0F, 0.0F, 1.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F}};
+          "Blue", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {0.0F, 0.0F, 1.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F},
+      };
       ASSERT_EQ(material.name, expected_material.name);
       ASSERT_EQ(material.ambient.rgba, expected_material.ambient.rgba);
     }
     else if (name == "Green")
     {
       const auto expected_material = rtw::sw_renderer::Material{
-          "Green", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {0.0F, 1.0F, 0.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F}};
+          "Green", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {0.0F, 1.0F, 0.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F},
+      };
       ASSERT_EQ(material.name, expected_material.name);
       ASSERT_EQ(material.ambient.rgba, expected_material.ambient.rgba);
     }
     else if (name == "Orange")
     {
       const auto expected_material = rtw::sw_renderer::Material{
-          "Orange", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {1.0F, 0.5F, 0.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F}};
+          "Orange", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {1.0F, 0.5F, 0.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F},
+      };
       ASSERT_EQ(material.name, expected_material.name);
       ASSERT_EQ(material.ambient.rgba, expected_material.ambient.rgba);
     }
     else if (name == "Red")
     {
       const auto expected_material = rtw::sw_renderer::Material{
-          "Red", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {1.0F, 0.0F, 0.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F}};
+          "Red", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {1.0F, 0.0F, 0.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F},
+      };
       ASSERT_EQ(material.name, expected_material.name);
       ASSERT_EQ(material.ambient.rgba, expected_material.ambient.rgba);
     }
     else if (name == "White")
     {
       const auto expected_material = rtw::sw_renderer::Material{
-          "White", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F}};
+          "White", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 1.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F},
+      };
       ASSERT_EQ(material.name, expected_material.name);
       ASSERT_EQ(material.ambient.rgba, expected_material.ambient.rgba);
     }
     else if (name == "Yellow")
     {
       const auto expected_material = rtw::sw_renderer::Material{
-          "Yellow", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 0.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F}};
+          "Yellow", {}, {}, {}, {1.0F, 1.0F, 1.0F, 1.0F}, {1.0F, 1.0F, 0.0F, 1.0F}, {0.5F, 0.5F, 0.5F, 1.0F},
+      };
       ASSERT_EQ(material.name, expected_material.name);
       ASSERT_EQ(material.ambient.rgba, expected_material.ambient.rgba);
     }

@@ -1,3 +1,4 @@
+#include "stl/utility.h"
 #include "sw_renderer/color.h"
 #include "sw_renderer/fixed_pipeline/renderer.h"
 #include "sw_renderer/programmable_pipeline/builtin_shaders.h"
@@ -42,17 +43,22 @@ rtw::sw_renderer::VertexLayout make_layout()
   using rtw::sw_renderer::VertexAttribute;
   namespace loc = rtw::sw_renderer::attribute_location;
   return rtw::sw_renderer::VertexLayout{
-      {VertexAttribute{loc::POSITION, offsetof(BenchVertex, position), ComponentType::FLOAT32, 4U},
-       VertexAttribute{loc::NORMAL, offsetof(BenchVertex, normal), ComponentType::FLOAT32, 3U},
-       VertexAttribute{loc::UV, offsetof(BenchVertex, uv), ComponentType::FLOAT32, 2U}},
-      sizeof(BenchVertex)};
+      {
+          VertexAttribute{loc::POSITION, offsetof(BenchVertex, position), ComponentType::FLOAT32, 4U},
+          VertexAttribute{loc::NORMAL, offsetof(BenchVertex, normal), ComponentType::FLOAT32, 3U},
+          VertexAttribute{loc::UV, offsetof(BenchVertex, uv), ComponentType::FLOAT32, 2U},
+      },
+      sizeof(BenchVertex),
+  };
 }
 
 std::vector<BenchVertex> full_screen_triangle()
 {
-  return {BenchVertex{{-1.0F, -1.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F}},
-          BenchVertex{{3.0F, -1.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}, {2.0F, 0.0F}},
-          BenchVertex{{-1.0F, 3.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 2.0F}}};
+  return {
+      BenchVertex{{-1.0F, -1.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 0.0F}},
+      BenchVertex{{3.0F, -1.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}, {2.0F, 0.0F}},
+      BenchVertex{{-1.0F, 3.0F, 0.0F, 1.0F}, {0.0F, 0.0F, 1.0F}, {0.0F, 2.0F}},
+  };
 }
 
 std::vector<std::uint32_t> make_checker(const std::size_t size)
@@ -63,7 +69,7 @@ std::vector<std::uint32_t> make_checker(const std::size_t size)
     for (std::size_t x = 0U; x < size; ++x)
     {
       const bool even = ((x ^ y) & 0x4U) == 0U;
-      texels[(y * size) + x] = even ? 0xFF'30'A0'E0U : 0xFF'E0'70'20U;
+      rtw::stl::at_unsafe(texels, (y * size) + x) = even ? 0xFF'30'A0'E0U : 0xFF'E0'70'20U;
     }
   }
   return texels;
@@ -92,6 +98,7 @@ void run(benchmark::State& state, const ShaderT& shader, const bool virtual_path
   const rtw::sw_renderer::IShaderProgram& base = shader;
   for (auto _ : state)
   {
+    std::ignore = _;
     if (virtual_path)
     {
       pipeline.draw_arrays(base, stream, pipeline_state, framebuffer, stats);
@@ -118,8 +125,8 @@ void bm_pipeline_lit_templated(benchmark::State& state) { run(state, make_lit_sh
 
 void bm_pipeline_textured_virtual(benchmark::State& state)
 {
-  const auto texels = make_checker(64U);
-  rtw::sw_renderer::Texture texture{const_cast<std::uint32_t*>(texels.data()), 64U, 64U};
+  auto texels = make_checker(64U);
+  rtw::sw_renderer::Texture texture{texels.data(), 64U, 64U};
   rtw::sw_renderer::TexturedShader shader;
   shader.set_sampler(
       rtw::sw_renderer::Sampler2D{texture, rtw::sw_renderer::WrapMode::REPEAT, rtw::sw_renderer::FilterMode::LINEAR});
@@ -128,8 +135,8 @@ void bm_pipeline_textured_virtual(benchmark::State& state)
 
 void bm_pipeline_textured_templated(benchmark::State& state)
 {
-  const auto texels = make_checker(64U);
-  rtw::sw_renderer::Texture texture{const_cast<std::uint32_t*>(texels.data()), 64U, 64U};
+  auto texels = make_checker(64U);
+  rtw::sw_renderer::Texture texture{texels.data(), 64U, 64U};
   rtw::sw_renderer::TexturedShader shader;
   shader.set_sampler(
       rtw::sw_renderer::Sampler2D{texture, rtw::sw_renderer::WrapMode::REPEAT, rtw::sw_renderer::FilterMode::LINEAR});
@@ -147,8 +154,8 @@ void bm_pipeline_flat_templated(benchmark::State& state) { run(state, make_flat_
 
 void bm_pipeline_textured_nearest_templated(benchmark::State& state)
 {
-  const auto texels = make_checker(64U);
-  rtw::sw_renderer::Texture texture{const_cast<std::uint32_t*>(texels.data()), 64U, 64U};
+  auto texels = make_checker(64U);
+  rtw::sw_renderer::Texture texture{texels.data(), 64U, 64U};
   rtw::sw_renderer::TexturedShader shader;
   shader.set_sampler(
       rtw::sw_renderer::Sampler2D{texture, rtw::sw_renderer::WrapMode::REPEAT, rtw::sw_renderer::FilterMode::NEAREST});
@@ -157,8 +164,8 @@ void bm_pipeline_textured_nearest_templated(benchmark::State& state)
 
 void bm_pipeline_standard_textured_nearest(benchmark::State& state)
 {
-  const auto texels = make_checker(64U);
-  rtw::sw_renderer::Texture texture{const_cast<std::uint32_t*>(texels.data()), 64U, 64U};
+  auto texels = make_checker(64U);
+  rtw::sw_renderer::Texture texture{texels.data(), 64U, 64U};
   rtw::sw_renderer::StandardShader shader;
   shader.set_use_texture(true);
   shader.set_sampler(
@@ -168,8 +175,8 @@ void bm_pipeline_standard_textured_nearest(benchmark::State& state)
 
 void bm_pipeline_standard_textured_lit(benchmark::State& state)
 {
-  const auto texels = make_checker(64U);
-  rtw::sw_renderer::Texture texture{const_cast<std::uint32_t*>(texels.data()), 64U, 64U};
+  auto texels = make_checker(64U);
+  rtw::sw_renderer::Texture texture{texels.data(), 64U, 64U};
   rtw::sw_renderer::StandardShader shader;
   shader.set_use_texture(true);
   shader.set_sampler(
@@ -199,6 +206,7 @@ void bm_fixed_clear_only(benchmark::State& state)
   rtw::sw_renderer::Renderer renderer{WIDTH, HEIGHT};
   for (auto _ : state)
   {
+    std::ignore = _;
     renderer.clear(rtw::sw_renderer::Color{});
     benchmark::DoNotOptimize(renderer.data());
     benchmark::ClobberMemory();
@@ -212,9 +220,12 @@ void bm_fixed_flat(benchmark::State& state)
   constexpr auto COLOR = rtw::sw_renderer::Color{0xFF'80'33'FFU};
   for (auto _ : state)
   {
+    std::ignore = _;
     renderer.clear(rtw::sw_renderer::Color{});
-    renderer.fill_triangle_bbox(quad[0U], quad[1U], quad[2U], COLOR, 1.0F);
-    renderer.fill_triangle_bbox(quad[0U], quad[2U], quad[3U], COLOR, 1.0F);
+    renderer.fill_triangle_bbox(rtw::stl::at_unsafe(quad, 0U), rtw::stl::at_unsafe(quad, 1U),
+                                rtw::stl::at_unsafe(quad, 2U), COLOR, 1.0F);
+    renderer.fill_triangle_bbox(rtw::stl::at_unsafe(quad, 0U), rtw::stl::at_unsafe(quad, 2U),
+                                rtw::stl::at_unsafe(quad, 3U), COLOR, 1.0F);
     benchmark::DoNotOptimize(renderer.data());
     benchmark::ClobberMemory();
   }
@@ -222,15 +233,18 @@ void bm_fixed_flat(benchmark::State& state)
 
 void bm_fixed_textured_nearest(benchmark::State& state)
 {
-  const auto texels = make_checker(64U);
-  rtw::sw_renderer::Texture texture{const_cast<std::uint32_t*>(texels.data()), 64U, 64U};
+  auto texels = make_checker(64U);
+  rtw::sw_renderer::Texture texture{texels.data(), 64U, 64U};
   rtw::sw_renderer::Renderer renderer{WIDTH, HEIGHT};
   const auto quad = fullscreen_quad();
   for (auto _ : state)
   {
+    std::ignore = _;
     renderer.clear(rtw::sw_renderer::Color{});
-    renderer.fill_triangle_bbox(quad[0U], quad[1U], quad[2U], texture, 1.0F);
-    renderer.fill_triangle_bbox(quad[0U], quad[2U], quad[3U], texture, 1.0F);
+    renderer.fill_triangle_bbox(rtw::stl::at_unsafe(quad, 0U), rtw::stl::at_unsafe(quad, 1U),
+                                rtw::stl::at_unsafe(quad, 2U), texture, 1.0F);
+    renderer.fill_triangle_bbox(rtw::stl::at_unsafe(quad, 0U), rtw::stl::at_unsafe(quad, 2U),
+                                rtw::stl::at_unsafe(quad, 3U), texture, 1.0F);
     benchmark::DoNotOptimize(renderer.data());
     benchmark::ClobberMemory();
   }

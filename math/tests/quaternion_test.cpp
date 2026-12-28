@@ -709,7 +709,7 @@ TEST(Quaternion, slerp_vs_pow_equivalence)
       rtw::math::normalize(QuaternionD::from_axis_angle(rtw::math::normalize(Vector3D{1.0, 1.0, 1.0}), AngleD{1.0}));
 
   // slerp(identity, q, t) should equal pow(q, t) for unit quaternions
-  for (double t = 0.0; t <= 1.0; t += 0.25)
+  for (const double t : {0.0, 0.25, 0.5, 0.75, 1.0})
   {
     const auto slerp_result = rtw::math::slerp(q1, q2, t);
     const auto pow_result = rtw::math::pow(q2, t);

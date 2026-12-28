@@ -17,6 +17,7 @@ constexpr Matrix<T, COLS, ROWS, MEMORY_ORDER> transpose(const Matrix<T, ROWS, CO
   {
     for (std::uint16_t col = 0U; col < COLS; ++col)
     {
+      // NOLINTNEXTLINE(readability-suspicious-call-argument): Transposition interchanges the indices.
       result(col, row) = matrix(row, col);
     }
   }

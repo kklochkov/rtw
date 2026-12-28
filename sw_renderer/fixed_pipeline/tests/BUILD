@@ -7,7 +7,6 @@ cc_test_with_llvm_symbolizer(
         "rasterisation_test.cpp",
         "renderer_test.cpp",
     ],
-    tags = ["no-clang-tidy"],
     deps = [
         "//sw_renderer:core",
         "//sw_renderer/fixed_pipeline",
@@ -19,7 +18,6 @@ cc_test_with_fixed_point(
     name = "fixed_pipeline_fixed_point_tests",
     size = "small",
     srcs = ["rasterisation_fixed_point_test.cpp"],
-    tags = ["no-clang-tidy"],
     deps = [
         "//multiprecision",
         "//sw_renderer:core",

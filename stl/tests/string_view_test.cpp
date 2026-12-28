@@ -1,5 +1,6 @@
 #include "stl/format.h"
 #include "stl/string_view.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -19,8 +20,8 @@ TEST(StringViewTest, constructor)
     rtw::stl::StringView view{str, 13U};
     EXPECT_EQ(view.size(), 13U);
     EXPECT_EQ(view.data(), str);
-    EXPECT_EQ(view[0], 'H');
-    EXPECT_EQ(view[12], '!');
+    EXPECT_EQ(rtw::stl::at_unsafe(view, 0), 'H');
+    EXPECT_EQ(rtw::stl::at_unsafe(view, 12), '!');
     EXPECT_TRUE(view.starts_with("Hello"));
     EXPECT_TRUE(view.ends_with("World!"));
     EXPECT_FALSE(view.begin() == view.end());
@@ -31,8 +32,8 @@ TEST(StringViewTest, constructor)
     rtw::stl::StringView view{str};
     EXPECT_EQ(view.size(), 13U);
     EXPECT_EQ(view.data(), str);
-    EXPECT_EQ(view[0], 'H');
-    EXPECT_EQ(view[12], '!');
+    EXPECT_EQ(rtw::stl::at_unsafe(view, 0), 'H');
+    EXPECT_EQ(rtw::stl::at_unsafe(view, 12), '!');
     EXPECT_TRUE(view.starts_with("Hello"));
     EXPECT_TRUE(view.ends_with("World!"));
     EXPECT_FALSE(view.begin() == view.end());
@@ -42,8 +43,8 @@ TEST(StringViewTest, constructor)
     rtw::stl::StringView view{"Hello, World!"};
     EXPECT_EQ(view.size(), 13U);
     EXPECT_EQ(view.data(), "Hello, World!");
-    EXPECT_EQ(view[0], 'H');
-    EXPECT_EQ(view[12], '!');
+    EXPECT_EQ(rtw::stl::at_unsafe(view, 0), 'H');
+    EXPECT_EQ(rtw::stl::at_unsafe(view, 12), '!');
     EXPECT_TRUE(view.starts_with("Hello"));
     EXPECT_TRUE(view.ends_with("World!"));
     EXPECT_FALSE(view.begin() == view.end());
@@ -82,7 +83,7 @@ TEST(StringViewTest, begin_and_end)
   EXPECT_EQ(*it, 'H');
   ++it; // NOLINT
   EXPECT_EQ(*it, 'e');
-  it = view.end() - 1;
+  it = std::prev(view.end());
   EXPECT_EQ(*it, '!');
 }
 
@@ -224,31 +225,31 @@ TEST(StringViewTest, remove_suffix_death)
 TEST(StringViewTest, copy)
 {
   rtw::stl::StringView view{"Hello, World!"};
-  char buf[16]{};
+  std::array<char, 16> buf{};
 
   // Copy full string.
-  const auto copied = view.copy(buf, view.size());
+  const auto copied = view.copy(buf.data(), view.size());
   EXPECT_EQ(copied, 13U);
-  EXPECT_EQ((rtw::stl::StringView{buf, copied}), "Hello, World!");
+  EXPECT_EQ((rtw::stl::StringView{buf.data(), copied}), "Hello, World!");
 
   // Copy with offset.
-  char buf2[16]{};
-  const auto copied2 = view.copy(buf2, 5U, 7U);
+  std::array<char, 16> buf2{};
+  const auto copied2 = view.copy(buf2.data(), 5U, 7U);
   EXPECT_EQ(copied2, 5U);
-  EXPECT_EQ((rtw::stl::StringView{buf2, copied2}), "World");
+  EXPECT_EQ((rtw::stl::StringView{buf2.data(), copied2}), "World");
 
   // Copy with count exceeding remaining length.
-  char buf3[16]{};
-  const auto copied3 = view.copy(buf3, 100U, 10U);
+  std::array<char, 16> buf3{};
+  const auto copied3 = view.copy(buf3.data(), 100U, 10U);
   EXPECT_EQ(copied3, 3U);
-  EXPECT_EQ((rtw::stl::StringView{buf3, copied3}), "ld!");
+  EXPECT_EQ((rtw::stl::StringView{buf3.data(), copied3}), "ld!");
 }
 
 TEST(StringViewTest, copy_death)
 {
   rtw::stl::StringView view{"Hi"};
-  char buf[4]{};
-  EXPECT_DEATH(view.copy(buf, 1U, 5U), ".*");
+  std::array<char, 4> buf{};
+  EXPECT_DEATH(view.copy(buf.data(), 1U, 5U), ".*");
 }
 
 TEST(StringViewTest, remove_prefix_suffix_combined)

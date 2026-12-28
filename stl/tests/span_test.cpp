@@ -1,4 +1,5 @@
 #include "stl/span.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -111,8 +112,8 @@ TEST(SpanTest, modifying_operations)
   Span span{arr, 3U}; // NOLINT
 
   // Modify elements
-  span[0] = Struct{10.0F, 20, 30};
-  EXPECT_EQ(span[0], (Struct{10.0F, 20, 30}));
+  rtw::stl::at_unsafe(span, 0) = Struct{10.0F, 20, 30};
+  EXPECT_EQ(rtw::stl::at_unsafe(span, 0), (Struct{10.0F, 20, 30}));
 
   // Modify using front and back
   span.front() = Struct{11.0F, 21, 31};
@@ -124,35 +125,37 @@ TEST(SpanTest, modifying_operations)
 
 TEST(SpanTest, subspan)
 {
-  Struct arr[5U] = {Struct{1.0F, 2, 3}, Struct{4.0F, 5, 6}, Struct{7.0F, 8, 9}, Struct{10.0F, 11, 12},
-                    Struct{13.0F, 14, 15}};
+  Struct arr[5U] = {
+      Struct{1.0F, 2, 3}, Struct{4.0F, 5, 6}, Struct{7.0F, 8, 9}, Struct{10.0F, 11, 12}, Struct{13.0F, 14, 15},
+  };
   Span span{arr, 5U}; // NOLINT
 
   // Create a subspan
   auto subspan = span.subspan(1U, 3U);
   EXPECT_EQ(subspan.size(), 3U);
-  EXPECT_EQ(subspan[0], (Struct{4.0F, 5, 6}));
-  EXPECT_EQ(subspan[1], (Struct{7.0F, 8, 9}));
-  EXPECT_EQ(subspan[2], (Struct{10.0F, 11, 12}));
+  EXPECT_EQ(rtw::stl::at_unsafe(subspan, 0), (Struct{4.0F, 5, 6}));
+  EXPECT_EQ(rtw::stl::at_unsafe(subspan, 1), (Struct{7.0F, 8, 9}));
+  EXPECT_EQ(rtw::stl::at_unsafe(subspan, 2), (Struct{10.0F, 11, 12}));
 }
 
 TEST(SpanTest, first_and_last)
 {
-  Struct arr[5U] = {Struct{1.0F, 2, 3}, Struct{4.0F, 5, 6}, Struct{7.0F, 8, 9}, Struct{10.0F, 11, 12},
-                    Struct{13.0F, 14, 15}};
+  Struct arr[5U] = {
+      Struct{1.0F, 2, 3}, Struct{4.0F, 5, 6}, Struct{7.0F, 8, 9}, Struct{10.0F, 11, 12}, Struct{13.0F, 14, 15},
+  };
   Span span{arr, 5U}; // NOLINT
 
   // Get first and last elements
   auto first = span.first(3U);
   EXPECT_EQ(first.size(), 3U);
-  EXPECT_EQ(first[0], (Struct{1.0F, 2, 3}));
-  EXPECT_EQ(first[1], (Struct{4.0F, 5, 6}));
-  EXPECT_EQ(first[2], (Struct{7.0F, 8, 9}));
+  EXPECT_EQ(rtw::stl::at_unsafe(first, 0), (Struct{1.0F, 2, 3}));
+  EXPECT_EQ(rtw::stl::at_unsafe(first, 1), (Struct{4.0F, 5, 6}));
+  EXPECT_EQ(rtw::stl::at_unsafe(first, 2), (Struct{7.0F, 8, 9}));
 
   auto last = span.last(2U);
   EXPECT_EQ(last.size(), 2U);
-  EXPECT_EQ(last[0], (Struct{10.0F, 11, 12}));
-  EXPECT_EQ(last[1], (Struct{13.0F, 14, 15}));
+  EXPECT_EQ(rtw::stl::at_unsafe(last, 0), (Struct{10.0F, 11, 12}));
+  EXPECT_EQ(rtw::stl::at_unsafe(last, 1), (Struct{13.0F, 14, 15}));
 }
 
 TEST(SpanTest, make_span)
@@ -162,13 +165,13 @@ TEST(SpanTest, make_span)
   // Using make_span with C-style array
   auto span = rtw::stl::make_span(arr);
   EXPECT_EQ(span.size(), 3U);
-  EXPECT_EQ(span[0], (Struct{1.0F, 2, 3}));
+  EXPECT_EQ(rtw::stl::at_unsafe(span, 0), (Struct{1.0F, 2, 3}));
 
   // Using make_span with std::vector
   std::vector<Struct> vec = {Struct{10.0F, 20, 30}, Struct{40.0F, 50, 60}};
   auto vec_span = rtw::stl::make_span(vec);
   EXPECT_EQ(vec_span.size(), vec.size());
-  EXPECT_EQ(vec_span[0], (Struct{10.0F, 20, 30}));
+  EXPECT_EQ(rtw::stl::at_unsafe(vec_span, 0), (Struct{10.0F, 20, 30}));
 }
 
 TEST(SpanTest, as_bytes)

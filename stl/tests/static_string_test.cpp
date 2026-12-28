@@ -1,5 +1,6 @@
 #include "stl/format.h"
 #include "stl/static_string.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 
@@ -20,8 +21,8 @@ TEST(StaticStringTest, constructor)
     rtw::stl::StaticString string{str};
     EXPECT_EQ(string.size(), 13U);
     EXPECT_STREQ(string.data(), str);
-    EXPECT_EQ(string[0], 'H');
-    EXPECT_EQ(string[12], '!');
+    EXPECT_EQ(rtw::stl::at_unsafe(string, 0), 'H');
+    EXPECT_EQ(rtw::stl::at_unsafe(string, 12), '!');
     EXPECT_TRUE(string.starts_with("Hello"));
     EXPECT_TRUE(string.ends_with("World!"));
     EXPECT_FALSE(string.begin() == string.end());
@@ -32,8 +33,8 @@ TEST(StaticStringTest, constructor)
     rtw::stl::StaticString string{"Hello, World!"};
     EXPECT_EQ(string.size(), 13U);
     EXPECT_STREQ(string.data(), "Hello, World!");
-    EXPECT_EQ(string[0], 'H');
-    EXPECT_EQ(string[12], '!');
+    EXPECT_EQ(rtw::stl::at_unsafe(string, 0), 'H');
+    EXPECT_EQ(rtw::stl::at_unsafe(string, 12), '!');
     EXPECT_TRUE(string.starts_with("Hello"));
     EXPECT_TRUE(string.ends_with("World!"));
     EXPECT_FALSE(string.begin() == string.end());
@@ -51,9 +52,12 @@ TEST(StaticStringTest, copy_and_move)
   rtw::stl::StaticString moved{std::move(original)};
   EXPECT_EQ(moved.size(), 13U);
   EXPECT_STREQ(moved.data(), "Hello, World!");
+  // StaticString specifies an empty source after a move.
+  // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
   EXPECT_EQ(original.size(), 0U); // Original should be empty after move
   EXPECT_TRUE(original.empty());
   EXPECT_TRUE(original.data() == nullptr); // Original's data should be nullptr after move
+  // NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 }
 
 TEST(StaticStringTest, copy_and_move_assignment)
@@ -68,9 +72,12 @@ TEST(StaticStringTest, copy_and_move_assignment)
   moved = std::move(original);
   EXPECT_EQ(moved.size(), 13U);
   EXPECT_STREQ(moved.data(), "Hello, World!");
+  // StaticString specifies an empty source after a move.
+  // NOLINTBEGIN(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
   EXPECT_EQ(original.size(), 0U); // Original should be empty after move
   EXPECT_TRUE(original.empty());
   EXPECT_TRUE(original.data() == nullptr); // Original's data should be nullptr after move
+  // NOLINTEND(bugprone-use-after-move,clang-analyzer-cplusplus.Move)
 
   {
     // Truncated assignment
@@ -109,10 +116,10 @@ TEST(StaticStringTest, push_back)
   EXPECT_EQ(string.size(), 0U);
   string.push_back('H');
   EXPECT_EQ(string.size(), 1U);
-  EXPECT_EQ(string[0], 'H');
+  EXPECT_EQ(rtw::stl::at_unsafe(string, 0), 'H');
   string.push_back('e');
   EXPECT_EQ(string.size(), 2U);
-  EXPECT_EQ(string[1], 'e');
+  EXPECT_EQ(rtw::stl::at_unsafe(string, 1), 'e');
   string.push_back('l');
   string.push_back('l');
   string.push_back('o');
@@ -123,9 +130,9 @@ TEST(StaticStringTest, push_back)
 TEST(StaticStringTest, operator_brackets)
 {
   rtw::stl::StaticString string{"Hello, World!"};
-  EXPECT_EQ(string[0], 'H');
-  EXPECT_EQ(string[12], '!');
-  EXPECT_DEATH(string[13], ".*");
+  EXPECT_EQ(rtw::stl::at_unsafe(string, 0), 'H');
+  EXPECT_EQ(rtw::stl::at_unsafe(string, 12), '!');
+  EXPECT_DEATH(rtw::stl::at_unsafe(string, 13), ".*");
 }
 
 TEST(StaticStringTest, operator_plus_equal)
@@ -174,7 +181,7 @@ TEST(StaticStringTest, begin_and_end)
   EXPECT_EQ(*it, 'H');
   ++it; // NOLINT
   EXPECT_EQ(*it, 'e');
-  it = string.end() - 1;
+  it = std::prev(string.end());
   EXPECT_EQ(*it, '!');
 }
 

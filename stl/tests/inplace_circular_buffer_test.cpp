@@ -1,4 +1,5 @@
 #include "stl/circular_buffer.h"
+#include "stl/utility.h"
 
 #include <gtest/gtest.h>
 #include <iterator>
@@ -37,11 +38,12 @@ TEST(InplaceCircularBufferTest, constructor)
 
   EXPECT_DEATH(buffer.front(), ".*");
   EXPECT_DEATH(buffer.back(), ".*");
-  EXPECT_DEATH(buffer[0U], ".*");
+  EXPECT_DEATH(rtw::stl::at_unsafe(buffer, 0U), ".*");
   EXPECT_DEATH(buffer.pop_front(), ".*");
   EXPECT_DEATH(buffer.pop_back(), ".*");
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceCircularBufferTest, push_front)
 {
   InplaceCircularBuffer buffer;
@@ -53,7 +55,7 @@ TEST(InplaceCircularBufferTest, push_front)
   {
     const Struct s{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
     buffer.push_front(s);
-    EXPECT_EQ(buffer[buffer.size() - i - 1U], s);
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, buffer.size() - i - 1U), s);
   }
 
   EXPECT_EQ(buffer.front(), (Struct{10.0F, 10, 10U}));
@@ -63,8 +65,9 @@ TEST(InplaceCircularBufferTest, push_front)
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[buffer.size() - i - 1U], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                                      static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(
+        rtw::stl::at_unsafe(buffer, buffer.size() - i - 1U),
+        (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)}));
   }
 
   buffer.push_front(Struct{13.0F, 13, static_cast<uint8_t>(13)});
@@ -72,10 +75,10 @@ TEST(InplaceCircularBufferTest, push_front)
 
   EXPECT_EQ(buffer.size(), buffer.capacity());
 
-  EXPECT_EQ(buffer[0U], buffer.front());
-  EXPECT_EQ(buffer[buffer.size() - 1U], buffer.back());
-  EXPECT_EQ(buffer[0U], (Struct{14.0F, 14, 14U}));
-  EXPECT_EQ(buffer[1U], (Struct{13.0F, 13, 13U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), buffer.front());
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, buffer.size() - 1U), buffer.back());
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), (Struct{14.0F, 14, 14U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 1U), (Struct{13.0F, 13, 13U}));
 
   buffer.clear();
 
@@ -85,6 +88,7 @@ TEST(InplaceCircularBufferTest, push_front)
   EXPECT_TRUE(buffer.cbegin() == buffer.cend());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceCircularBufferTest, emplace_front)
 {
   InplaceCircularBuffer buffer;
@@ -96,9 +100,10 @@ TEST(InplaceCircularBufferTest, emplace_front)
   {
     const auto& s = buffer.emplace_front(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                                          static_cast<std::uint8_t>(i + 1U));
-    EXPECT_EQ(buffer[buffer.size() - i - 1U], s);
-    EXPECT_EQ(buffer[buffer.size() - i - 1U], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                                      static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, buffer.size() - i - 1U), s);
+    EXPECT_EQ(
+        rtw::stl::at_unsafe(buffer, buffer.size() - i - 1U),
+        (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_EQ(buffer.front(), (Struct{10.0F, 10, 10U}));
@@ -107,8 +112,9 @@ TEST(InplaceCircularBufferTest, emplace_front)
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[buffer.size() - i - 1U], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                                      static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(
+        rtw::stl::at_unsafe(buffer, buffer.size() - i - 1U),
+        (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)}));
   }
 
   buffer.emplace_front(13.0F, 13, static_cast<uint8_t>(13));
@@ -116,10 +122,10 @@ TEST(InplaceCircularBufferTest, emplace_front)
 
   EXPECT_EQ(buffer.size(), buffer.capacity());
 
-  EXPECT_EQ(buffer[0U], buffer.front());
-  EXPECT_EQ(buffer[buffer.size() - 1U], buffer.back());
-  EXPECT_EQ(buffer[0U], (Struct{14.0F, 14, 14U}));
-  EXPECT_EQ(buffer[1U], (Struct{13.0F, 13, 13U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), buffer.front());
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, buffer.size() - 1U), buffer.back());
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), (Struct{14.0F, 14, 14U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 1U), (Struct{13.0F, 13, 13U}));
 
   buffer.clear();
   EXPECT_EQ(buffer.size(), 0U);
@@ -127,6 +133,7 @@ TEST(InplaceCircularBufferTest, emplace_front)
   EXPECT_TRUE(buffer.empty());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceCircularBufferTest, push_back)
 {
   InplaceCircularBuffer buffer;
@@ -138,7 +145,7 @@ TEST(InplaceCircularBufferTest, push_back)
   {
     const Struct s{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U), static_cast<std::uint8_t>(i + 1U)};
     buffer.push_back(s);
-    EXPECT_EQ(buffer[i], s);
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), s);
   }
 
   EXPECT_EQ(buffer.front(), (Struct{1.0F, 1, 1U}));
@@ -148,8 +155,8 @@ TEST(InplaceCircularBufferTest, push_back)
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   buffer.push_back(Struct{13.0F, 13, static_cast<uint8_t>(13)});
@@ -157,10 +164,10 @@ TEST(InplaceCircularBufferTest, push_back)
 
   EXPECT_EQ(buffer.size(), buffer.capacity());
 
-  EXPECT_EQ(buffer[0U], buffer.front());
-  EXPECT_EQ(buffer[buffer.size() - 1U], buffer.back());
-  EXPECT_EQ(buffer[0U], (Struct{3.0F, 3, 3U}));
-  EXPECT_EQ(buffer[1U], (Struct{4.0F, 4, 4U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), buffer.front());
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, buffer.size() - 1U), buffer.back());
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), (Struct{3.0F, 3, 3U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 1U), (Struct{4.0F, 4, 4U}));
 
   buffer.clear();
 
@@ -170,6 +177,7 @@ TEST(InplaceCircularBufferTest, push_back)
   EXPECT_TRUE(buffer.begin() == buffer.end());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceCircularBufferTest, emplace_back)
 {
   InplaceCircularBuffer buffer;
@@ -181,9 +189,9 @@ TEST(InplaceCircularBufferTest, emplace_back)
   {
     const auto& s = buffer.emplace_back(static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
                                         static_cast<std::uint8_t>(i + 1U));
-    EXPECT_EQ(buffer[i], s);
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), s);
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   EXPECT_EQ(buffer.front(), (Struct{1.0F, 1, 1U}));
@@ -192,8 +200,8 @@ TEST(InplaceCircularBufferTest, emplace_back)
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   buffer.emplace_back(13.0F, 13, static_cast<uint8_t>(13));
@@ -201,10 +209,10 @@ TEST(InplaceCircularBufferTest, emplace_back)
 
   EXPECT_EQ(buffer.size(), buffer.capacity());
 
-  EXPECT_EQ(buffer[0U], buffer.front());
-  EXPECT_EQ(buffer[buffer.size() - 1U], buffer.back());
-  EXPECT_EQ(buffer[0U], (Struct{3.0F, 3, 3U}));
-  EXPECT_EQ(buffer[1U], (Struct{4.0F, 4, 4U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), buffer.front());
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, buffer.size() - 1U), buffer.back());
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), (Struct{3.0F, 3, 3U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 1U), (Struct{4.0F, 4, 4U}));
 
   buffer.clear();
   EXPECT_EQ(buffer.size(), 0U);
@@ -212,6 +220,7 @@ TEST(InplaceCircularBufferTest, emplace_back)
   EXPECT_TRUE(buffer.empty());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceCircularBuffer, pop_back)
 {
   InplaceCircularBuffer buffer;
@@ -230,8 +239,8 @@ TEST(InplaceCircularBuffer, pop_back)
 
   for (std::size_t i = 0U; i < buffer.size(); ++i)
   {
-    EXPECT_EQ(buffer[i], (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
-                                 static_cast<std::uint8_t>(i + 1U)}));
+    EXPECT_EQ(rtw::stl::at_unsafe(buffer, i), (Struct{static_cast<float>(i + 1U), static_cast<std::int32_t>(i + 1U),
+                                                      static_cast<std::uint8_t>(i + 1U)}));
   }
 
   buffer.pop_back();
@@ -239,7 +248,7 @@ TEST(InplaceCircularBuffer, pop_back)
 
   EXPECT_EQ(buffer.size(), buffer.capacity() - 2U);
 
-  EXPECT_EQ(buffer[buffer.size() - 1U], (Struct{8.0F, 8, 8U}));
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, buffer.size() - 1U), (Struct{8.0F, 8, 8U}));
 
   while (!buffer.empty())
   {
@@ -251,6 +260,7 @@ TEST(InplaceCircularBuffer, pop_back)
   EXPECT_TRUE(buffer.empty());
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): GoogleTest assertion expansion.
 TEST(InplaceCircularBufferTest, iterators)
 {
   InplaceCircularBuffer buffer;
@@ -267,8 +277,8 @@ TEST(InplaceCircularBufferTest, iterators)
   std::size_t index = 0U;
   for (const auto& value : buffer)
   {
-    EXPECT_EQ(&value, &buffer[index]);
-    EXPECT_EQ(value, buffer[index]);
+    EXPECT_EQ(&value, &rtw::stl::at_unsafe(buffer, index));
+    EXPECT_EQ(value, rtw::stl::at_unsafe(buffer, index));
     ++index;
   }
 
@@ -278,14 +288,14 @@ TEST(InplaceCircularBufferTest, iterators)
   const auto begin = buffer.begin();
   const auto end = buffer.end();
   EXPECT_EQ(end - begin, static_cast<std::ptrdiff_t>(buffer.size()));
-  EXPECT_EQ(begin[3], buffer[3]);
-  EXPECT_EQ(*(begin + 4), buffer[4]);
+  EXPECT_EQ(rtw::stl::at_unsafe(begin, 3), rtw::stl::at_unsafe(buffer, 3));
+  EXPECT_EQ(*(begin + 4), rtw::stl::at_unsafe(buffer, 4));
 
   std::size_t reverse_index = buffer.size();
   for (auto it = buffer.rbegin(); it != buffer.rend(); ++it)
   {
     --reverse_index;
-    EXPECT_EQ(*it, buffer[reverse_index]);
+    EXPECT_EQ(*it, rtw::stl::at_unsafe(buffer, reverse_index));
   }
 
   buffer.pop_back();
@@ -313,7 +323,7 @@ TEST(InplaceCircularBufferTest, iterators)
   index = 0U;
   for (const auto& value : buffer)
   {
-    EXPECT_EQ(value, expected[index]);
+    EXPECT_EQ(value, rtw::stl::at_unsafe(expected, index));
     ++index;
   }
 }
@@ -333,10 +343,10 @@ TEST(InplaceCircularBufferTest, emplace_front_overwrite_at_full_capacity)
   EXPECT_EQ(buffer.size(), 4U);
   EXPECT_TRUE(buffer.full());
   // Logical order: 99 (new front), 1, 2, 3. Old back (4) was overwritten.
-  EXPECT_EQ(buffer[0U], 99);
-  EXPECT_EQ(buffer[1U], 1);
-  EXPECT_EQ(buffer[2U], 2);
-  EXPECT_EQ(buffer[3U], 3);
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), 99);
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 1U), 1);
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 2U), 2);
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 3U), 3);
   EXPECT_EQ(buffer.front(), 99);
   EXPECT_EQ(buffer.back(), 3);
 }
@@ -355,10 +365,10 @@ TEST(InplaceCircularBufferTest, emplace_back_overwrite_at_full_capacity)
   EXPECT_EQ(buffer.size(), 4U);
   EXPECT_TRUE(buffer.full());
   // Logical order: 2, 3, 4, 99. Old front (1) was overwritten.
-  EXPECT_EQ(buffer[0U], 2);
-  EXPECT_EQ(buffer[1U], 3);
-  EXPECT_EQ(buffer[2U], 4);
-  EXPECT_EQ(buffer[3U], 99);
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 0U), 2);
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 1U), 3);
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 2U), 4);
+  EXPECT_EQ(rtw::stl::at_unsafe(buffer, 3U), 99);
   EXPECT_EQ(buffer.front(), 2);
   EXPECT_EQ(buffer.back(), 99);
 }

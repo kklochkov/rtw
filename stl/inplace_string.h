@@ -4,6 +4,7 @@
 #include "stl/utility.h"
 
 #include <array>
+#include <iterator>
 
 namespace rtw::stl
 {
@@ -135,9 +136,9 @@ public:
   constexpr const_iterator begin() const noexcept { return get_derived().get_data(); }
   constexpr const_iterator cbegin() const noexcept { return get_derived().get_data(); }
 
-  constexpr iterator end() noexcept { return begin() + size_; }
-  constexpr const_iterator end() const noexcept { return begin() + size_; }
-  constexpr const_iterator cend() const noexcept { return cbegin() + size_; }
+  constexpr iterator end() noexcept { return std::next(begin(), static_cast<std::ptrdiff_t>(size_)); }
+  constexpr const_iterator end() const noexcept { return cend(); }
+  constexpr const_iterator cend() const noexcept { return std::next(cbegin(), static_cast<std::ptrdiff_t>(size_)); }
 
   constexpr reverse_iterator rbegin() noexcept { return reverse_iterator{end()}; }
   constexpr const_reverse_iterator rbegin() const noexcept { return const_reverse_iterator{end()}; }
@@ -350,7 +351,7 @@ public:
     Base::size_ = std::min(Base::capacity(), str.size());
     for (size_type i = 0U; i < Base::size_; ++i)
     {
-      storage_[i] = at_unsafe(str, i);
+      value(i) = at_unsafe(str, i);
     }
     Base::ensure_null_termination();
   }
@@ -379,7 +380,7 @@ InplaceString(const char (&str)[CAPACITY]) -> InplaceString<CAPACITY - 1U>; // -
 template <std::size_t CAPACITY>
 InplaceString<CAPACITY - 1U> make_string(const char (&str)[CAPACITY]) // -1 to remove null terminator
 {
-  return InplaceString<CAPACITY - 1U>{StringView{str}};
+  return InplaceString<CAPACITY - 1U>{StringView{&str[0]}};
 }
 
 } // namespace rtw::stl
