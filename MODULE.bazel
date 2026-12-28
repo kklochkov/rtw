@@ -36,6 +36,8 @@ bazel_dep(name = "bazel_clang_tidy", dev_dependency = True)
 git_override(
     module_name = "bazel_clang_tidy",
     commit = "c4d35e0d0b838309358e57a2efed831780f85cd0",
+    patches = ["//third_party/bazel_clang_tidy:with_cfg_tests.patch"],
+    patch_strip = 1,
     remote = "https://github.com/erenon/bazel_clang_tidy.git",
 )
 

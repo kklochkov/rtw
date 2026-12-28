@@ -1,0 +1,29 @@
+diff --git a/clang_tidy/clang_tidy.bzl b/clang_tidy/clang_tidy.bzl
+--- a/clang_tidy/clang_tidy.bzl
++++ b/clang_tidy/clang_tidy.bzl
+@@ -221,4 +221,18 @@
+ def _clang_tidy_aspect_impl(target, ctx):
++    # with_cfg exposes the actual cc_test through two wrappers. Forward
++    # its report so Bazel runs clang-tidy in the transitioned configuration.
++    if ctx.rule.kind in ["_frontend_test", "_cc_test_fixed_point_internal"]:
++        if target.label.workspace_root.startswith("external"):
++            return []
++        if "no-clang-tidy" in ctx.rule.attr.tags or "noclangtidy" in ctx.rule.attr.tags:
++            return []
++        exports = ctx.rule.attr.exports
++        return [OutputGroupInfo(report = depset(transitive = [
++            dep[OutputGroupInfo].report
++            for dep in (exports if type(exports) == "list" else [exports])
++            if OutputGroupInfo in dep and hasattr(dep[OutputGroupInfo], "report")
++        ]))]
++
+     # if not a C/C++ target, we are not interested
+     if not CcInfo in target:
+         return []
+@@ -288,5 +302,5 @@
+ clang_tidy_aspect = aspect(
+     implementation = _clang_tidy_aspect_impl,
+     fragments = ["cpp"],
+-    attr_aspects = ["implementation_deps"],
++    attr_aspects = ["implementation_deps", "exports"],
+     attrs = {
