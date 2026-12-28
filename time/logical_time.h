@@ -13,7 +13,10 @@ enum class TimeError : std::uint8_t
 {
   INVALID_INPUT,
   OVERFLOW,
+  INEXACT,
 };
+
+enum class Rounding : std::uint8_t;
 
 class Duration
 {
@@ -40,6 +43,9 @@ private:
   friend class TimePoint;
   friend class Period;
   friend class Frequency;
+
+  template <typename ChronoDurationT>
+  friend constexpr stl::Expected<ChronoDurationT, TimeError> to_chrono(Duration duration, Rounding rounding) noexcept;
 
   explicit constexpr Duration(const multiprecision::Rational64 seconds) noexcept : seconds_{seconds} {}
 
@@ -82,6 +88,28 @@ public:
 
 private:
   Duration offset_;
+};
+
+/// A caller-driven clock on one logical timeline.
+class LogicalClock
+{
+public:
+  explicit constexpr LogicalClock(const TimePoint start = {}) noexcept : now_{start} {}
+
+  constexpr TimePoint now() const noexcept { return now_; }
+
+  constexpr bool advance_to(const TimePoint point) noexcept
+  {
+    if (point < now_)
+    {
+      return false;
+    }
+    now_ = point;
+    return true;
+  }
+
+private:
+  TimePoint now_;
 };
 
 class Period

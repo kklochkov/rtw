@@ -1,14 +1,90 @@
+#include "time/chrono.h"
 #include "time/logical_time.h"
 
 #include "stl/expected.h"
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <limits>
+#include <ratio>
 
 namespace rtw::time
 {
+
+TEST(LogicalTimeTest, clock_rejects_backward_advances_without_changing_time)
+{
+  constexpr TimePoint EPOCH{};
+  constexpr TimePoint START{Duration::from_seconds(1).value()};
+  constexpr TimePoint NEXT{Duration::from_seconds(2).value()};
+  LogicalClock clock{START};
+
+  EXPECT_EQ(LogicalClock{}.now(), EPOCH);
+  EXPECT_EQ(clock.now(), START);
+  EXPECT_TRUE(clock.advance_to(START));
+  EXPECT_TRUE(clock.advance_to(NEXT));
+  EXPECT_FALSE(clock.advance_to(START));
+  EXPECT_EQ(clock.now(), NEXT);
+}
+
+TEST(LogicalTimeTest, chrono_round_trip_preserves_exact_duration)
+{
+  using namespace std::chrono_literals;
+  using TwoThirds = std::chrono::duration<std::int64_t, std::ratio<2, 3>>;
+  constexpr auto QUARTER_SECOND = from_chrono(250ms).value();
+
+  EXPECT_EQ(QUARTER_SECOND, Duration::from_seconds(1, 4).value());
+  EXPECT_EQ(to_chrono<std::chrono::milliseconds>(QUARTER_SECOND, Rounding::EXACT).value(), 250ms);
+  EXPECT_EQ(from_chrono(TwoThirds{-3}), Duration::from_seconds(-2).value());
+}
+
+TEST(LogicalTimeTest, chrono_rounding_leaves_logical_deadlines_distinct)
+{
+  using namespace std::chrono_literals;
+  constexpr auto EARLIER = Duration::from_seconds(101, 10'000'000'000).value();
+  constexpr auto LATER = Duration::from_seconds(108, 10'000'000'000).value();
+  constexpr auto NEGATIVE = Duration::from_seconds(-108, 10'000'000'000).value();
+
+  EXPECT_EQ(to_chrono<std::chrono::nanoseconds>(EARLIER, Rounding::CEIL).value(), 11ns);
+  EXPECT_EQ(to_chrono<std::chrono::nanoseconds>(LATER, Rounding::CEIL).value(), 11ns);
+  EXPECT_EQ(to_chrono<std::chrono::nanoseconds>(NEGATIVE, Rounding::CEIL).value(), -10ns);
+  EXPECT_EQ(to_chrono<std::chrono::nanoseconds>(LATER, Rounding::EXACT), stl::Unexpected{TimeError::INEXACT});
+  EXPECT_LT(TimePoint{EARLIER}, TimePoint{LATER});
+}
+
+TEST(LogicalTimeTest, chrono_conversion_checks_reduced_and_rounded_ranges)
+{
+  using HalfSeconds = std::chrono::duration<std::uint64_t, std::ratio<2, 4>>;
+  using SmallMilliseconds = std::chrono::duration<std::int8_t, std::milli>;
+  constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
+  constexpr auto MIN = std::numeric_limits<std::int64_t>::min();
+  constexpr auto MAX_TICKS = std::numeric_limits<std::uint64_t>::max();
+  constexpr auto MAX_DURATION = Duration::from_seconds(MAX).value();
+  constexpr auto NEGATIVE = Duration::from_seconds(-1).value();
+
+  EXPECT_EQ(from_chrono(HalfSeconds{MAX_TICKS - 1}), MAX_DURATION);
+  EXPECT_EQ(from_chrono(HalfSeconds{MAX_TICKS}), stl::Unexpected{TimeError::OVERFLOW});
+  EXPECT_EQ(from_chrono(std::chrono::duration<std::int64_t>{MIN}), Duration::from_seconds(MIN).value());
+  EXPECT_EQ(to_chrono<HalfSeconds>(MAX_DURATION, Rounding::EXACT).value(), HalfSeconds{MAX_TICKS - 1});
+  EXPECT_EQ(to_chrono<HalfSeconds>(NEGATIVE, Rounding::EXACT), stl::Unexpected{TimeError::OVERFLOW});
+  EXPECT_EQ(to_chrono<std::chrono::nanoseconds>(MAX_DURATION, Rounding::EXACT), stl::Unexpected{TimeError::OVERFLOW});
+
+  constexpr auto BELOW_MAX_TICK = Duration::from_seconds(253, 2'000).value(); // 126.5 ms
+  constexpr auto ABOVE_MAX_TICK = Duration::from_seconds(255, 2'000).value(); // 127.5 ms
+  EXPECT_EQ(to_chrono<SmallMilliseconds>(BELOW_MAX_TICK, Rounding::CEIL).value(), SmallMilliseconds{127});
+  EXPECT_EQ(to_chrono<SmallMilliseconds>(ABOVE_MAX_TICK, Rounding::CEIL), stl::Unexpected{TimeError::OVERFLOW});
+}
+
+TEST(LogicalTimeTest, chrono_conversion_handles_products_wider_than_a_tick_count)
+{
+  constexpr auto MAX = std::numeric_limits<std::int64_t>::max();
+  using NearSeconds = std::chrono::duration<std::int64_t, std::ratio<MAX - 1, MAX>>;
+  constexpr auto ONE_TICK = Duration::from_seconds(MAX - 1, MAX).value();
+
+  EXPECT_EQ(from_chrono(NearSeconds{MAX}), Duration::from_seconds(MAX - 1).value());
+  EXPECT_EQ(to_chrono<NearSeconds>(ONE_TICK, Rounding::EXACT).value(), NearSeconds{1});
+}
 
 TEST(LogicalTimeTest, periodic_deadline_is_exact)
 {

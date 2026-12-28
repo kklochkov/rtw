@@ -1,8 +1,8 @@
 # Logical time
 
-The exact value types and checked arithmetic are available in
-`time/logical_time.h` (Bazel target `//time`, namespace `rtw::time`).
-The logical clock and timer conversion are still design work.
+The exact value types, checked arithmetic, and logical clock are available in
+`time/logical_time.h`. Duration conversions are in `time/chrono.h`. Both
+headers are provided by the Bazel target `//time` in namespace `rtw::time`.
 
 Logical time is the timeline used to order simulation and other deterministic
 work. It is distinct from wall-clock time, which an application may use to pace
@@ -19,7 +19,7 @@ of a logical deadline.
   to `Duration` for arithmetic.
 - **`Frequency`**: a strictly positive rational rate in hertz. Convert it
   explicitly to a `Period`: `60000/1001 Hz` gives exactly `1001/60000 s`.
-- **Clock**: the authority that reports the current logical time for an
+- **`LogicalClock`**: the authority that reports the current logical time for an
   execution domain. A clock advances monotonically; it may remain at the same
   instant while multiple activations execute.
 
@@ -38,6 +38,11 @@ of a logical deadline.
 `Duration{}` is zero. Fraction factories take signed 64-bit integers and
 require a positive denominator. The caller must only compare or subtract
 points from the same timeline; points do not carry a timeline ID.
+
+`LogicalClock` starts at the epoch by default, or at an explicitly supplied
+`TimePoint`. `now()` reads the current point. `advance_to(point)` accepts the
+same point or a later one; it returns `false` for an earlier point and leaves
+the clock unchanged. The caller drives advancement.
 
 ## Representation and errors
 
@@ -67,7 +72,31 @@ There is no cumulative drift from rounding each period. The scheduler owns
 the activation index and decides whether the first activation is due at the
 origin or one period later.
 
-## Deadline ordering and rounding
+## `std::chrono` duration conversions
+
+`from_chrono` converts integral tick counts to exact logical durations, reducing
+the fraction before checking its range. `to_chrono` converts a logical duration
+to a specified integral `std::chrono::duration`. Both accept signed or unsigned
+tick representations up to 64 bits and return `TimeError::OVERFLOW` when the
+result does not fit.
+
+```cpp
+using namespace std::chrono_literals;
+const auto ticks = rtw::time::from_chrono(250ms).and_then(
+    [](rtw::time::Duration duration) noexcept {
+      return rtw::time::to_chrono<std::chrono::nanoseconds>(
+          duration, rtw::time::Rounding::CEIL);
+    });
+```
+
+`Rounding::EXACT` returns `TimeError::INEXACT` for a fractional tick.
+`Rounding::CEIL` rounds toward positive infinity: `10.8 ns` becomes `11 ns`,
+and `-10.8 ns` becomes `-10 ns`.
+
+The conversions only operate on durations. Logical time points have their own
+epoch; live pacing must supply its own mapping to a wall-clock origin.
+
+### Deadline ordering
 
 Logical deadlines are compared before any conversion to a coarser clock,
 timer, or display unit. Rounding a deadline for such a conversion must not
@@ -97,5 +126,4 @@ This library defines logical-time values and arithmetic. It does not own
 component scheduling, executor dispatch, wall-clock pacing, or physics
 integration.
 
-Clock initialization and advancement, and timer rounding for negative values,
-remain open.
+Live pacing and floating-point `std::chrono` conversions are outside this API.
