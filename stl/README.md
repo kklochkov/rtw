@@ -110,7 +110,7 @@ static_assert(make_vec().size() == 2);
 ## Hash Container Notes
 
 
-- Capacity should ideally be a **prime number** for optimal distribution with quadratic probing.
+- Linear probing can use every slot at any capacity.
 - Erased slots become tombstones; `find` probes past them, `emplace` reuses them.
 - Iterator invalidation: `emplace`/`insert`/`erase` invalidate all iterators. `clear` invalidates all iterators.
 

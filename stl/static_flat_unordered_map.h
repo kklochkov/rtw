@@ -7,17 +7,13 @@
 namespace rtw::stl
 {
 
-/// @brief A fixed-capacity open-addressing hash map with quadratic probing.
+/// @brief A fixed-capacity open-addressing hash map with linear probing.
 ///
 /// GenericStaticFlatUnorderedMap stores key-value pairs in parallel flat contiguous buffers.
-/// Uses quadratic probing for collision resolution and supports tombstone-aware
+/// Uses linear probing for collision resolution and supports tombstone-aware
 /// insertion (reuses slots from erased elements). If a key already exists, emplace
 /// overwrites the mapped value. Never allocates dynamically when used with
 /// InplaceStaticContiguousStorage.
-///
-/// @note Capacity should ideally be a prime number for optimal quadratic probing coverage.
-/// With non-prime capacities, some slots may be unreachable, causing insertion to fail
-/// even when the table is not full.
 ///
 /// @note Iterator invalidation: erase() invalidates only the iterator to the erased element.
 /// emplace()/insert()/operator[] do not invalidate existing iterators. clear() invalidates
@@ -75,15 +71,15 @@ public:
   template <typename KT = key_type, typename... ArgsT>
   constexpr bool emplace(KT&& key, ArgsT&&... args) noexcept
   {
-    const auto hash_id = hasher_(key);
-    size_type first_available_index = keys_storage_.capacity();
-    for (size_type i = 0U; i < keys_storage_.capacity(); ++i)
+    const size_type hash_id = hasher_(key);
+    const auto capacity = keys_storage_.capacity();
+    size_type index = (capacity == 0U) ? 0U : hash_id % capacity;
+    size_type first_available_index = capacity;
+    for (size_type i = 0U; i < capacity; ++i, index = (index + 1U == capacity) ? 0U : index + 1U)
     {
-      const size_type index = get_index_quadratic(hash_id, i);
-
       if (keys_storage_.is_uninitialized(index))
       {
-        const auto insert_index = (first_available_index < keys_storage_.capacity()) ? first_available_index : index;
+        const auto insert_index = (first_available_index < capacity) ? first_available_index : index;
         keys_storage_.construct_at(insert_index, std::forward<KT>(key));
         values_storage_.construct_at(insert_index, std::forward<ArgsT>(args)...);
         return true;
@@ -91,7 +87,7 @@ public:
 
       if (keys_storage_.is_destructed(index))
       {
-        if (first_available_index == keys_storage_.capacity())
+        if (first_available_index == capacity)
         {
           first_available_index = index;
         }
@@ -105,7 +101,7 @@ public:
       }
     }
 
-    if (first_available_index < keys_storage_.capacity())
+    if (first_available_index < capacity)
     {
       keys_storage_.construct_at(first_available_index, std::forward<KT>(key));
       values_storage_.construct_at(first_available_index, std::forward<ArgsT>(args)...);
@@ -163,22 +159,22 @@ public:
   template <typename KT = key_type>
   constexpr mapped_type& operator[](KT&& key) noexcept
   {
-    const auto hash_id = hasher_(key);
-    size_type first_available_index = keys_storage_.capacity();
-    for (size_type i = 0U; i < keys_storage_.capacity(); ++i)
+    const size_type hash_id = hasher_(key);
+    const auto capacity = keys_storage_.capacity();
+    size_type index = (capacity == 0U) ? 0U : hash_id % capacity;
+    size_type first_available_index = capacity;
+    for (size_type i = 0U; i < capacity; ++i, index = (index + 1U == capacity) ? 0U : index + 1U)
     {
-      const size_type index = get_index_quadratic(hash_id, i);
-
       if (keys_storage_.is_uninitialized(index))
       {
-        const auto insert_index = (first_available_index < keys_storage_.capacity()) ? first_available_index : index;
+        const auto insert_index = (first_available_index < capacity) ? first_available_index : index;
         keys_storage_.construct_at(insert_index, std::forward<KT>(key));
         return values_storage_.construct_for_overwrite_at(insert_index);
       }
 
       if (keys_storage_.is_destructed(index))
       {
-        if (first_available_index == keys_storage_.capacity())
+        if (first_available_index == capacity)
         {
           first_available_index = index;
         }
@@ -191,7 +187,7 @@ public:
       }
     }
 
-    if (first_available_index < keys_storage_.capacity())
+    if (first_available_index < capacity)
     {
       keys_storage_.construct_at(first_available_index, std::forward<KT>(key));
       return values_storage_.construct_for_overwrite_at(first_available_index);
@@ -237,20 +233,14 @@ public:
   constexpr const_iterator cend() const noexcept { return const_iterator::make_end_iterator(this); }
 
 private:
-  constexpr size_type get_index_quadratic(const size_type hash_id, const size_type i) const noexcept
-  {
-    // Calculate the index using quadratic probing.
-    return (hash_id + i * i) % keys_storage_.capacity();
-  }
-
   template <typename IteratorT, typename ContainerT>
   constexpr static IteratorT find(ContainerT* container, const key_type& key) noexcept
   {
-    const auto hash_id = container->hasher_(key);
-    for (size_type i = 0U; i < container->keys_storage_.capacity(); ++i)
+    const size_type hash_id = container->hasher_(key);
+    const auto capacity = container->keys_storage_.capacity();
+    size_type index = (capacity == 0U) ? 0U : hash_id % capacity;
+    for (size_type i = 0U; i < capacity; ++i, index = (index + 1U == capacity) ? 0U : index + 1U)
     {
-      const size_type index = container->get_index_quadratic(hash_id, i);
-
       if (container->keys_storage_.is_uninitialized(index))
       {
         return container->end();

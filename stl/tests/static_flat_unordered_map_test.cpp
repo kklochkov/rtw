@@ -218,9 +218,33 @@ TEST(StaticFlatUnorderedMap, find)
   EXPECT_EQ(it, map.end()); // Non-existing key
 }
 
+TEST(StaticFlatUnorderedMap, fills_all_slots_with_colliding_keys)
+{
+  struct Hash
+  {
+    std::size_t operator()(std::size_t /*key*/) const noexcept { return 7U; }
+  };
+
+  constexpr std::size_t CAPACITY = 8U;
+  rtw::stl::StaticFlatUnorderedMap<std::size_t, std::size_t, Hash> map{CAPACITY};
+  for (std::size_t key = 0U; key < CAPACITY - 1U; ++key)
+  {
+    ASSERT_TRUE(map.emplace(key, key + 1U));
+  }
+  map[CAPACITY - 1U] = CAPACITY;
+
+  for (std::size_t key = 0U; key < CAPACITY; ++key)
+  {
+    const auto it = map.find(key);
+    ASSERT_NE(it, map.end());
+    EXPECT_EQ(it->second, key + 1U);
+  }
+  EXPECT_FALSE(map.emplace(CAPACITY, 0U));
+}
+
 TEST(InplaceStaticFlatUnorderedMap, erase_and_find_with_tombstone)
 {
-  // Use a small capacity to increase collision likelihood with quadratic probing.
+  // Use a small capacity to exercise collisions.
   rtw::stl::InplaceStaticFlatUnorderedMap<std::size_t, Struct, 8U> map;
 
   // Insert several keys that collide (hash % 8U == 0U)

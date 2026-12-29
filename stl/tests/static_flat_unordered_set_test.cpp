@@ -119,6 +119,67 @@ TEST(StaticFlatUnorderedSet, erase)
   EXPECT_FALSE(set.erase(3U)); // Erasing non-existing key
 }
 
+TEST(StaticFlatUnorderedSet, fills_all_slots_with_colliding_keys)
+{
+  struct Hash
+  {
+    std::size_t operator()(std::size_t /*key*/) const noexcept { return 7U; }
+  };
+
+  constexpr std::size_t CAPACITY = 8U;
+  rtw::stl::StaticFlatUnorderedSet<std::size_t, Hash> set{CAPACITY};
+  for (std::size_t key = 0U; key < CAPACITY; ++key)
+  {
+    ASSERT_TRUE(set.insert(key));
+  }
+
+  for (std::size_t key = 0U; key < CAPACITY; ++key)
+  {
+    EXPECT_TRUE(set.contains(key));
+  }
+  EXPECT_FALSE(set.insert(CAPACITY));
+}
+
+TEST(StaticFlatUnorderedSet, refilling_an_emptied_set_avoids_unrelated_key_comparisons)
+{
+  struct Key
+  {
+    std::size_t value;
+    std::size_t* comparisons;
+  };
+  struct Hash
+  {
+    std::size_t operator()(const Key& key) const noexcept { return key.value; }
+  };
+  struct Equal
+  {
+    bool operator()(const Key& lhs, const Key& rhs) const noexcept
+    {
+      ++*rhs.comparisons;
+      return lhs.value == rhs.value;
+    }
+  };
+
+  constexpr std::size_t CAPACITY = 8U;
+  std::size_t comparisons = 0U;
+  rtw::stl::StaticFlatUnorderedSet<Key, Hash, Equal> set{CAPACITY};
+  for (std::size_t i = 0U; i < CAPACITY; ++i)
+  {
+    ASSERT_TRUE(set.insert(Key{i, &comparisons}));
+  }
+  for (std::size_t i = 0U; i < CAPACITY; ++i)
+  {
+    ASSERT_TRUE(set.erase(Key{i, &comparisons}));
+  }
+
+  comparisons = 0U;
+  for (std::size_t i = 0U; i < CAPACITY; ++i)
+  {
+    ASSERT_TRUE(set.insert(Key{i + CAPACITY, &comparisons}));
+  }
+  EXPECT_EQ(comparisons, 0U);
+}
+
 TEST(StaticFlatUnorderedSet, find)
 {
   StaticFlatUnorderedSet set{10U};
@@ -140,7 +201,7 @@ TEST(StaticFlatUnorderedSet, find)
 
 TEST(InplaceStaticFlatUnorderedSet, erase_and_find_with_tombstone)
 {
-  // Use a small capacity to increase collision likelihood with quadratic probing.
+  // Use a small capacity to exercise collisions.
   rtw::stl::InplaceStaticFlatUnorderedSet<std::size_t, 8U> set;
 
   // Insert several keys that collide (hash % 8U == 0U)
