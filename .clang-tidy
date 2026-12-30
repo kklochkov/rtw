@@ -109,3 +109,7 @@ CheckOptions:
     value: 1
   - key: cppcoreguidelines-pro-bounds-avoid-unchecked-container-access.ExcludeClasses
     value: 'std::set;std::unordered_set;std::map;std::unordered_map;rtw::stl::GenericStaticFlatUnorderedMap;rtw::stl::GenericStaticFlatUnorderedSet;rtw::math::Matrix'
+  - key: readability-simplify-boolean-expr.IgnoreMacros
+    value: true
+  - key: cppcoreguidelines-avoid-do-while.IgnoreMacros
+    value: true
